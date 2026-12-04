@@ -114,6 +114,10 @@
     <div id="camHint">🖱 Przeciągnij, aby obrócić kamerę · kółko: przybliż / oddal · C: zmień widok · dwuklik: reset</div>
     <div id="banner" class="hidden"></div>
     <div id="draft" class="hidden">🌀 Jedziesz w tunelu</div>
+    <div id="segBox" class="panel hidden"></div>
+    <div id="segBanner" class="hidden"></div>
+    <div id="rideOnToast" class="hidden"></div>
+    <canvas id="ahead" class="panel"></canvas>
 
     <div id="side" class="panel">
       <div class="row between"><b>Grupa</b><span id="roomCode" class="muted small"></span></div>
@@ -122,8 +126,9 @@
         <button id="toStartBtn" class="small-btn">⏮ Na start</button>
         <button id="inviteBtn" class="small-btn">🔗 Zaproś</button>
       </div>
-      <div id="hostBox" class="host-box hidden">
-        <b class="small">Jazda grupowa (gospodarz)</b>
+      <button id="resultsBtn" class="small-btn" title="👍 przy kolarzu albo klawisz R: ride on dla najbliższego">🏆 Wyniki premii</button>
+      <details id="hostBox" class="host-box hidden">
+        <summary class="small"><b>⚙️ Gospodarz: jazda grupowa i boty</b></summary>
         <div class="row">
           <select id="evMinutes">
             <option value="1">za 1 min</option><option value="2">za 2 min</option>
@@ -132,6 +137,7 @@
           </select>
           <button id="evCreate" class="small-btn">📅 Zaplanuj</button>
         </div>
+        <label class="small check"><input type="checkbox" id="evTogether" checked /> Trzymamy się razem (nikt nie odpada)</label>
         <button id="evCancel" class="small-btn hidden">✖ Odwołaj jazdę grupową</button>
         <b class="small">🤖 Boty testowe</b>
         <div class="row">
@@ -143,7 +149,7 @@
           <button id="botAdd" class="small-btn">➕ Dodaj</button>
           <button id="botClear" class="small-btn">✖</button>
         </div>
-      </div>
+      </details>
     </div>
 
     <div id="controls" class="panel">
@@ -196,6 +202,14 @@
     <div id="attrib">Teren: LiDAR © Welsh Government / NRW (OGL v3.0), Terrain Tiles (Mapzen, AWS Open Data) · Drogi: OpenFreeMap © OpenMapTiles, dane © OpenStreetMap</div>
     <canvas id="profile" class="panel"></canvas>
 
+    <!-- Segment results -->
+    <div id="resultsModal" class="modal hidden">
+      <div class="modal-card">
+        <div class="row between"><h2 style="margin:0">🏆 Wyniki premii</h2><button id="resultsClose" class="small-btn">✖</button></div>
+        <div id="resultsBody"></div>
+      </div>
+    </div>
+
     <!-- Wardrobe -->
     <div id="wardrobe" class="modal hidden">
       <div class="modal-card wide">
@@ -216,6 +230,7 @@
       <div class="modal-card">
         <h2>🏁 Podsumowanie jazdy</h2>
         <div id="summary" class="summary"></div>
+        <div id="summarySegs"></div>
         <div class="row wrap">
           <button id="eSave" class="primary">💾 Zapisz w historii</button>
           <button id="eGpx">⬇️ Pobierz GPX</button>

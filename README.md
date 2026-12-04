@@ -62,6 +62,13 @@ Zmienne środowiskowe (opcjonalne):
 | `TILE_MOCK=1` | Teren testowy bez internetu (do pracy lokalnej) |
 | `PREWARM=0` | Bez rozgrzewania cache wysokości po starcie serwera |
 
+### Premie, ride on i jazda „trzymamy się razem”
+
+- **Premie** są wyznaczane automatycznie z profilu trasy. Premie górskie (⛰) to najtrudniejsze podjazdy, a lotne premie (⚡) to płaskie odcinki ok. 350 m. Na trasie stoją bramy START i META, a na profilu wysokości widać kolorowe paski. Serwer mierzy czas każdemu, botom też, i trzyma najlepszy wynik każdego kolarza. Okienko u góry pokazuje, ile zostało do premii, czas na żywo, miejsce w grupie i podium. Po mecie premii pojawia się medal. Pełne tabele są pod przyciskiem **🏆 Wyniki premii** i w podsumowaniu jazdy. Zaplanowanie nowej jazdy grupowej zeruje wyniki. Jazda w trybie testowym się nie liczy.
+- **Ride on 👍:** przycisk przy kolarzu na liście albo klawisz **R** (najbliższy kolarz w promieniu 60 m). Boty czasem odwzajemniają i same dają ride on.
+- **Trzymamy się razem:** gospodarz zaznacza to przy planowaniu jazdy grupowej. Kto jest z przodu, zwalnia, a kto z tyłu, jest podciągany, więc grupa jedzie razem nawet przy dużej różnicy mocy (jak „keep everyone together” w Zwifcie). Przycisk **Jadę sam** na pasku odłącza od grupy.
+- **Co przed Tobą:** mały profil następnych 2 km obok minimapy, ze średnim nachyleniem następnych 500 m i najbardziej stromym fragmentem.
+
 ### Boty testowe
 
 W panelu „Grupa” → **🤖 Boty testowe** każdy może dodać 1–8 botów (do 12 w przejeździe) z wybranym W/kg i stylem jazdy: „w grupie” (domykają luki, czekają na grupę), „równe tempo” (jak pace partner) albo „z atakami”. Boty są symulowane na serwerze tym samym modelem fizyki, więc wszyscy widzą je w tym samym miejscu. Jadą w tunelu za innymi, dają tunel, a przy zaplanowanej jeździe grupowej ustawiają się na starcie. Przycisk ✖ usuwa wszystkie boty.
@@ -78,7 +85,7 @@ Po starcie serwer w tle pobiera do cache kafle wysokości wzdłuż wszystkich tr
 
 ### Jakość grafiki
 
-W panelu 🌤️ Pogoda → **Grafika**: Niska / Średnia / Wysoka (cienie i rozdzielczość). Obok widać liczbę klatek na sekundę.
+W panelu 🌤️ Pogoda → **Grafika**: Niska / Średnia / Wysoka (cienie, rozdzielczość i zasięg drzew). Obok widać liczbę klatek na sekundę.
 
 ### Dopasowanie trasy do dróg (OpenStreetMap)
 
@@ -139,7 +146,8 @@ Rozmowa jest w układzie „każdy z każdym”, więc sprawdza się dobrze do o
 | `public/js/stylworld.js` | Stylizowany świat low-poly: teren z mapy wysokości, pola, lasy, murki, owce, chmury |
 | `public/js/camera.js` | Kamera: widoki, obrót myszą, zoom |
 | `public/js/warp.js` | Efekt hiper focus (post-processing, smugi, punkt skupienia) |
-| `lib/bots.js` | Boty testowe (symulacja na serwerze) |
+| `lib/bots.js` | Boty testowe (symulacja na serwerze), ściganie się na premiach |
+| `lib/segments.js` | Wyznaczanie premii z profilu trasy i pomiar czasów |
 | `lib/osm.js` | Dopasowanie trasy GPS do dróg z OpenStreetMap |
 | `lib/vectortiles.js` | Proxy i cache kafli wektorowych OpenFreeMap |
 | `public/js/atmosphere.js` | Pora dnia, niebo z chmurami, mgła, deszcz, wiatr |

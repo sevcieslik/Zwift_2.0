@@ -309,19 +309,40 @@ export class World {
     verge.receiveShadow = true;
     this.scene.add(verge);
 
-    // Start / finish banner
-    const s = this.track.sample(0.5);
-    const arch = new THREE.Group();
-    const postM = new THREE.MeshStandardMaterial({ color: 0x222222 });
-    for (const side of [-1, 1]) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.25, 5, 0.25), postM);
-      p.position.set(side * 4.6, 2.5, 0); arch.add(p);
+    // Start / finish banner, and banners at the start and end of every timed segment
+    this._arch(0.5, { checker: true });
+    for (const sg of this.track.r.segments || []) {
+      const col = sg.type === 'kom' ? '#c62828' : '#2e7d32';
+      const label = sg.type === 'kom' ? '⛰ ' + sg.name.toUpperCase() : '⚡ ' + sg.name.toUpperCase();
+      this._arch(sg.start, { color: col, text: label + ' · START' });
+      this._arch(sg.end, { color: col, text: label + ' · META' });
     }
-    const c = document.createElement('canvas'); c.width = 512; c.height = 64;
+  }
+
+  _arch(d, { checker = false, color = '#111', text = '' } = {}) {
+    const s = this.track.sample(d), w = this.track.halfWidthAt(d) + 0.9;
+    const arch = new THREE.Group();
+    const postM = new THREE.MeshLambertMaterial({ color: checker ? 0x222222 : 0xeeeeee });
+    for (const side of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5, 0.3), postM);
+      p.position.set(side * w, 2.5, 0); p.castShadow = true; arch.add(p);
+    }
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
     const g = c.getContext('2d');
-    for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : '#111'; g.fillRect(i * 16, j * 16, 16, 16); }
-    const banner = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 1.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide }));
-    banner.position.y = 4.6; arch.add(banner);
+    if (checker) for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : '#111'; g.fillRect(i * 32, j * 32, 32, 32); }
+    else {
+      g.fillStyle = color; g.fillRect(0, 0, 1024, 128);
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, 0, 1024, 8); g.fillRect(0, 120, 1024, 8);
+      g.fillStyle = '#fff'; g.font = 'bold 60px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text, 512, 68, 980);
+    }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    for (const k of [0, 1]) { // readable from both sides
+      const banner = new THREE.Mesh(new THREE.PlaneGeometry(w * 2 + 0.3, 1.2), mat);
+      banner.position.set(0, 4.6, k ? 0.02 : -0.02); banner.rotation.y = k ? 0 : Math.PI;
+      arch.add(banner);
+    }
     arch.position.set(s.x, s.y, s.z);
     arch.rotation.y = Math.atan2(s.dx, s.dz);
     this.scene.add(arch);

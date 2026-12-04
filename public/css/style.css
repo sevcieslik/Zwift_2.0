@@ -144,7 +144,8 @@ details[open] summary { margin-bottom: 10px; }
 .warn-card { border-color: #7a5a1e; background: rgba(60,45,15,.9); }
 
 /* ---------- In ride v2 ---------- */
-#riders li { grid-template-columns: 10px 1fr auto auto 26px; }
+#riders li { grid-template-columns: 10px 1fr auto auto 50px; }
+#riders .acts { display: flex; justify-content: flex-end; gap: 2px; }
 #riders .tp { padding: 1px 4px; font-size: 13px; }
 .host-box { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #2c3442; padding-top: 8px; }
 .host-box select { padding: 5px; font-size: 12px; }
@@ -224,3 +225,47 @@ details[open] summary { margin-bottom: 10px; }
 #windChip .arrow { display: inline-block; transition: transform .6s; font-size: 16px; }
 #windChip .head { color: #ff9a6a; } #windChip .tail { color: #7fd99a; }
 @media (max-width: 900px) { #windChip { top: auto; bottom: 200px; } }
+
+/* ---------- Segments, look-ahead, ride on ---------- */
+#ahead { right: 240px; bottom: 150px; width: 240px; height: 66px; }
+#side { width: 300px; }
+.host-box summary { cursor: pointer; list-style: none; }
+.host-box[open] { display: flex; flex-direction: column; gap: 6px; }
+.host-box:not([open]) > :not(summary) { display: none; }
+#segBox { top: 150px; left: 50%; transform: translateX(-50%); width: 330px; padding: 8px 12px; font-size: 13px; }
+#segBox .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; }
+#segBox .hd .t { font-variant-numeric: tabular-nums; font-size: 18px; }
+#segBox.kom { border-top: 3px solid #e53935; }
+#segBox.sprint { border-top: 3px solid #43a047; }
+#segBox .bar { height: 4px; background: rgba(255,255,255,.15); border-radius: 2px; margin: 5px 0; overflow: hidden; }
+#segBox .bar i { display: block; height: 100%; background: #fff; }
+#segBox ol { margin: 4px 0 0; padding-left: 20px; }
+#segBox li { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+#segBox li.me { color: #ffcf5a; font-weight: 700; }
+#segBox li.live { color: #9fd3ff; }
+#segBox .muted { color: #a7b0bd; }
+#segBanner { position: absolute; top: 24%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #fff;
+  background: rgba(14,17,22,.82); border-radius: 16px; padding: 12px 26px; font-size: 30px; font-weight: 800; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+#segBanner small { display: block; font-size: 15px; font-weight: 600; color: #cfd6df; }
+#segBanner.gold { border: 2px solid #ffcf5a; }
+#rideOnToast { position: absolute; top: 200px; left: 50%; transform: translateX(-50%); background: #ffcf5a; color: #111;
+  font-weight: 800; padding: 10px 20px; border-radius: 30px; font-size: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.35); animation: pop .35s ease-out; }
+@keyframes pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+#riders .ro { background: none; border: 0; padding: 0 2px; cursor: pointer; font-size: 14px; }
+#riders .ro:disabled { opacity: .3; }
+#riders li.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0% { background: rgba(255,207,90,.6); } 100% { background: transparent; } }
+.check { display: flex; align-items: center; gap: 6px; color: #c5cdd8; }
+.check input { width: auto; }
+.res-seg { margin: 10px 0; }
+.res-seg h3 { margin: 0 0 4px; font-size: 15px; }
+.res-seg table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.res-seg td { padding: 3px 6px; border-bottom: 1px solid #262d39; }
+.res-seg tr.me td { color: #ffcf5a; font-weight: 700; }
+@media (max-width: 900px) { #ahead, #segBox { display: none; } }
+/* top-centre stack: stats · wind · event bar · draft · segment */
+#eventBar { top: 126px; }
+#draft { top: 172px; }
+#segBox { top: 204px; }
+#ride:has(#eventBar.hidden) #draft { top: 126px; }
+#ride:has(#eventBar.hidden) #segBox { top: 160px; }

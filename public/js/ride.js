@@ -5,7 +5,7 @@ import { QUALITY, setQuality } from './quality.js';
 import { Physics, draftFactor } from './physics.js';
 import { Trainer, HeartRate, bluetoothAvailable } from './trainer.js';
 import { Voice } from './voice.js';
-import { Profile, MiniMap } from './hud.js';
+import { Profile, MiniMap, Ahead } from './hud.js';
 import { cdaFor, saveProfile, appearanceEditor, zoneColor } from './profile.js';
 import { VIEWS } from './camera.js';
 import { RiderPreview } from './preview.js';
@@ -52,6 +52,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   const track = world.track;
   const profileHud = new Profile($('profile'), route);
   const minimap = new MiniMap($('minimap'), route);
+  const aheadHud = new Ahead($('ahead'), route);
   const physics = new Physics({ riderKg: profile.weight, cda: cdaFor(profile.height, profile.weight) });
   const trainer = new Trainer();
   const hrm = new HeartRate();
@@ -64,6 +65,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     finished: false, finishTime: 0, hostId: room.hostId, event: room.event,
     manual: 0, difficulty: 0.5, draft: 0, paused: false, saved: false,
     test: false, timeScale: 1, sprintTestUntil: 0, warp: 0, warpOn: false,
+    results: room.results || {}, mySeg: null, rideOns: 0, rideOnsGiven: 0, segDone: [],
   };
   let others = new Map();
   let clockOffset = room.now - Date.now();
@@ -230,6 +232,92 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     others = next;
   });
   socket.on('chat', (m) => addChat(m));
+
+  // ---------- Ride on 👍 ----------
+  const rideOnSent = new Map(), rideOnFlash = new Map();
+  let rideOnTimer = 0;
+  function showRideOn(text, quiet) {
+    const el = $('rideOnToast');
+    el.textContent = text; el.classList.remove('hidden');
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    el.style.background = quiet ? 'rgba(14,17,22,.8)' : ''; el.style.color = quiet ? '#fff' : '';
+    clearTimeout(rideOnTimer);
+    rideOnTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+  function sendRideOn(id) {
+    if (rideOnSent.get(id) > Date.now() - 10000) return;
+    rideOnSent.set(id, Date.now());
+    socket.emit('rideon', { to: id });
+  }
+  socket.on('rideon', (m) => {
+    rideOnFlash.set(m.to, Date.now());
+    if (m.to === myId) { state.rideOns++; showRideOn(`👍 ${m.fromName}: Ride on!`); audio.ding && audio.ding(); }
+    else if (m.from === myId) { state.rideOnsGiven++; showRideOn(`👍 Ride on dla: ${m.toName}`, true); }
+  });
+
+  // ---------- Timed segments (KOM / sprint) ----------
+  const segs = route.segments || [];
+  const fmtSeg = (ms) => { const s = ms / 1000; return s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : s.toFixed(1) + ' s'; };
+  let segBannerTimer = 0;
+  function segBanner(html, gold) {
+    $('segBanner').innerHTML = html; $('segBanner').classList.remove('hidden'); $('segBanner').classList.toggle('gold', !!gold);
+    clearTimeout(segBannerTimer);
+    segBannerTimer = setTimeout(() => $('segBanner').classList.add('hidden'), 6000);
+  }
+  socket.on('segment:reset', () => { state.results = {}; state.segDone = []; });
+  socket.on('segment:done', (r) => {
+    state.results[r.segId] = r.board;
+    if (r.riderId !== myId) return;
+    state.segDone.push(r);
+    const medal = ['🥇', '🥈', '🥉'][r.rank - 1] || `${r.rank}.`;
+    segBanner(`${medal} ${esc(r.name)}<small>${r.timeTxt}${r.pb ? '' : ' (bez poprawy)'} · ${r.rank}. miejsce z ${r.board.length}</small>`, r.rank === 1);
+    addChat({ system: true, text: `${r.type === 'kom' ? '⛰' : '⚡'} ${r.name}: ${r.timeTxt}, ${r.rank}. miejsce${r.pb ? '' : ' (wcześniej było lepiej)'}` });
+  });
+  // my own live segment (the server times it; here we just show progress)
+  let mySegT0 = 0, mySegId = null;
+  function updateSegBox() {
+    const box = $('segBox');
+    if (!segs.length) { box.classList.add('hidden'); return; }
+    const d = state.dist;
+    const cur = segs.find((s) => d >= s.start && d < s.end);
+    let html = '', cls = '';
+    if (cur) {
+      if (mySegId !== cur.id) { mySegId = cur.id; mySegT0 = state.elapsed; }
+      const el = (state.elapsed - mySegT0) * 1000, left = cur.end - d;
+      const board = state.results[cur.id] || [];
+      const live = [...others.values()].filter((o) => o.seg && o.seg.id === cur.id).map((o) => ({ name: o.name, abs: o.disp, t: o.seg.t }));
+      live.push({ name: profile.name, abs: myAbs(), t: el, me: true });
+      live.sort((a, b) => b.abs - a.abs);
+      const ahead = live.findIndex((x) => x.me);
+      cls = cur.type;
+      html = `<div class="hd"><span>${cur.type === 'kom' ? '⛰' : '⚡'} ${esc(cur.name)}</span><span class="t">${fmtSeg(el)}</span></div>` +
+        `<div class="bar"><i style="width:${(100 * (d - cur.start) / (cur.end - cur.start)).toFixed(1)}%"></i></div>` +
+        `<div class="muted">${left >= 1000 ? (left / 1000).toFixed(1) + ' km' : Math.round(left) + ' m'} do mety premii · na premii jesteś ${ahead + 1}. z ${live.length}</div>` +
+        (board.length ? `<ol>${board.slice(0, 3).map((b) => `<li class="${b.id === myId ? 'me' : ''}"><span>${esc(b.name)}</span><span>${fmtSeg(b.time)}</span></li>`).join('')}</ol>` : '<div class="muted">Nikt jeszcze nie ma czasu – bądź pierwszy!</div>');
+    } else {
+      mySegId = null;
+      const next = segs.find((s) => s.start > d && s.start - d < 1500);
+      if (next) {
+        cls = next.type;
+        const best = (state.results[next.id] || [])[0];
+        html = `<div class="hd"><span>${next.type === 'kom' ? '⛰' : '⚡'} ${esc(next.name)}</span><span>za ${Math.round(next.start - d)} m</span></div>` +
+          `<div class="muted">${(next.len / 1000).toFixed(1)} km${next.avg ? ` · śr. ${next.avg}%` : ''}${best ? ` · najlepszy: ${esc(best.name)} ${fmtSeg(best.time)}` : ''}</div>`;
+      }
+    }
+    box.className = 'panel ' + cls;
+    box.classList.toggle('hidden', !html);
+    if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+  }
+  function resultsHtml() {
+    if (!segs.length) return '<p class="muted">Na tej trasie nie ma premii.</p>';
+    return segs.map((sg) => {
+      const b = state.results[sg.id] || [];
+      return `<div class="res-seg"><h3>${sg.type === 'kom' ? '⛰' : '⚡'} ${esc(sg.name)} <small class="muted">km ${(sg.start / 1000).toFixed(1)}–${(sg.end / 1000).toFixed(1)}${sg.avg ? ' · ' + sg.avg + '%' : ''}</small></h3>` +
+        (b.length ? `<table>${b.map((r, i) => `<tr class="${r.id === myId ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${esc(r.name)}</td><td style="text-align:right">${fmtSeg(r.time)}</td><td style="text-align:right" class="muted">${i ? '+' + fmtSeg(r.time - b[0].time) : ''}</td></tr>`).join('')}</table>` : '<p class="muted small">brak czasów</p>') + '</div>';
+    }).join('');
+  }
+  $('resultsBtn').onclick = () => { $('resultsBody').innerHTML = resultsHtml(); $('resultsModal').classList.remove('hidden'); };
+  $('resultsClose').onclick = () => $('resultsModal').classList.add('hidden');
   let firstConnect = true;
   socket.on('connect', async () => {
     if (firstConnect) { firstConnect = false; return; }
@@ -252,6 +340,8 @@ export async function startRide({ code, routeId, profile, start, onError }) {
 
   $('toStartBtn').onclick = () => { if (confirm('Przenieść Cię na start trasy?')) teleportToStart(); };
   $('riders').onclick = (e) => {
+    const ro = e.target.closest('[data-ro]');
+    if (ro) { sendRideOn(ro.dataset.ro); return; }
     const b = e.target.closest('[data-tp]');
     if (b) teleportToRider(b.dataset.tp);
   };
@@ -261,17 +351,18 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     catch { prompt('Skopiuj link i wyślij znajomym:', link); }
     setTimeout(() => ($('inviteBtn').textContent = '🔗 Zaproś'), 2000);
   };
-  $('evCreate').onclick = () => socket.emit('event:create', { minutes: Number($('evMinutes').value) });
+  $('evCreate').onclick = () => socket.emit('event:create', { minutes: Number($('evMinutes').value), together: $('evTogether').checked });
   $('evCancel').onclick = () => { if (confirm('Odwołać jazdę grupową?')) socket.emit('event:cancel'); };
   $('eventBar').onclick = (e) => {
     const a = e.target.closest('button')?.dataset.a;
     if (a === 'join') joinEvent();
     if (a === 'leave') leaveEventIfWaiting();
+    if (a === 'solo' && confirm('Odłączyć się od grupy i jechać własnym tempem?')) socket.emit('event:leave');
   };
 
   $('difficulty').oninput = (e) => { state.difficulty = e.target.value / 100; $('diffVal').textContent = e.target.value + '%'; };
   $('manual').oninput = (e) => { state.manual = +e.target.value; $('manVal').textContent = e.target.value + ' W'; };
-  const modalOpen = () => !$('wardrobe').classList.contains('hidden') || !$('endModal').classList.contains('hidden');
+  const modalOpen = () => !$('wardrobe').classList.contains('hidden') || !$('endModal').classList.contains('hidden') || !$('resultsModal').classList.contains('hidden');
   window.addEventListener('keydown', (e) => {
     if (document.activeElement === $('chatIn') || modalOpen() || e.target.tagName === 'INPUT') return;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -280,6 +371,10 @@ export async function startRide({ code, routeId, profile, start, onError }) {
       e.preventDefault();
     } else if (e.key === 'c' || e.key === 'C') {
       world.rig.next();
+    } else if (e.key === 'r' || e.key === 'R') {
+      let best = null, bd = 60;
+      for (const o of others.values()) { const d = Math.abs(o.disp - myAbs()); if (d < bd) { bd = d; best = o; } }
+      if (best) sendRideOn(best.id); else showRideOn('Nikogo w pobliżu – podjedź bliżej 🙂', true);
     } else if (e.key === 'm' || e.key === 'M') {
       if (voice.active) voice.setMuted(!voice.muted);
     } else if (e.key === 'Enter') {
@@ -372,6 +467,8 @@ export async function startRide({ code, routeId, profile, start, onError }) {
       [Math.round(s.avgPower) + ' W', 'śr. moc'], [s.wkg.toFixed(2) + ' W/kg', 'śr. W/kg'], [s.maxPower + ' W', 'maks. moc'],
       ['↑ ' + Math.round(s.ascent) + ' m', 'przewyższenie'], [s.avgHr ? Math.round(s.avgHr) + ' bpm' : '–', 'śr. tętno'], [Math.round(s.kj) + ' kJ', 'praca'],
     ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : '<p class="muted">Za krótka jazda – nic nie zostało nagrane.</p>';
+    $('summarySegs').innerHTML = state.segDone.length || Object.keys(state.results).length
+      ? `<h3 style="margin:8px 0 0">🏆 Premie${state.rideOns ? ` · 👍 ${state.rideOns} ride on` : ''}</h3>` + resultsHtml() : (state.rideOns ? `<p>👍 Dostałeś ${state.rideOns} ride on</p>` : '');
     for (const id of ['eSave', 'eGpx', 'eTcx']) $(id).disabled = !s;
     $('eMsg').textContent = state.saved ? 'Zapisano w historii ✔' : '';
     $('endModal').classList.remove('hidden');
@@ -462,7 +559,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   setInterval(() => {
     socket.emit('rider:update', {
       dist: state.dist, lap: state.lap, speed: physics.v, power: state.power,
-      cadence: state.cadence, hr: state.hr, finished: state.finished,
+      cadence: state.cadence, hr: state.hr, finished: state.finished, test: state.test,
     });
   }, 250);
 
@@ -479,6 +576,23 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   window.addEventListener('beforeunload', (e) => {
     if (!state.saved && recorder.samples.length > 30) { saveDraft(recorder.toJSON()); e.preventDefault(); }
   });
+
+  // ---------- Keep together: in such a group ride nobody gets dropped and nobody rides away ----------
+  function groupMiddle() {
+    const ev = state.event;
+    if (!ev || !ev.together || eventLeft() > 0 || !isParticipant()) return null;
+    const xs = [myAbs()];
+    for (const o of others.values()) if (ev.participants.includes(o.id)) xs.push(o.disp);
+    if (xs.length < 2) return null;
+    return xs.reduce((a, b) => a + b, 0) / xs.length;
+  }
+  function togetherFactor(me) {
+    const mid = groupMiddle();
+    if (mid === null) { state.together = 0; return 1; }
+    const d = me - mid, a = Math.abs(d);
+    state.together = a < 12 ? 0 : Math.sign(d);
+    return a < 6 ? 1 : 1 - Math.sign(d) * Math.min(d > 0 ? 0.8 : 0.6, (a - 6) / 30);
+  }
 
   // ---------- Simulation (runs even when the tab is in the background) ----------
   let simLast = performance.now();
@@ -515,7 +629,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
       }
       state.draft = draftFactor(gapAhead);
       if (!waiting && !state.finished && !state.paused && !state.loading) {
-        const moved = physics.step(state.power, track.gradeAt(state.dist), dt, state.draft, state.headwind || 0);
+        const moved = physics.step(state.power, track.gradeAt(state.dist), dt, state.draft, state.headwind || 0) * togetherFactor(me);
         state.dist += moved;
         recorder.addDistance(moved);
         if (state.dist >= route.total) {
@@ -575,6 +689,8 @@ export async function startRide({ code, routeId, profile, start, onError }) {
           (Math.abs(hw) > 0.7 ? ` · <span class="${hw > 0 ? 'head' : 'tail'}">${hw > 0 ? 'pod wiatr' : 'z wiatrem'}</span>` : ' · z boku');
       }
       updateEventUi();
+      updateSegBox();
+      aheadHud.draw(state.dist);
       if (!pointerDown) renderRiderList(me);
       profileHud.draw(riders);
       minimap.draw(riders);
@@ -596,6 +712,8 @@ export async function startRide({ code, routeId, profile, start, onError }) {
       barHtml = isParticipant()
         ? `<span>⏳ Czekasz na starcie · jazda grupowa za <span class="timer"></span> · ${ev.participants.length} os.</span><button data-a="leave">Wypisz się</button>`
         : `<span>📅 Jazda grupowa za <span class="timer"></span> · ${ev.participants.length} os.</span><button data-a="join">Dołącz do eventu</button>`;
+    } else if (ev && ev.together && isParticipant()) {
+      barHtml = `<span>🤝 Trzymamy się razem${state.together > 0 ? ' · jesteś z przodu, grupa Cię dogania' : state.together < 0 ? ' · grupa Cię podciąga' : ''}</span><button data-a="solo">Jadę sam</button>`;
     }
     if (bar.dataset.html !== barHtml && !pointerDown) { bar.innerHTML = barHtml; bar.dataset.html = barHtml; }
     const tm = bar.querySelector('.timer');
@@ -622,10 +740,10 @@ export async function startRide({ code, routeId, profile, start, onError }) {
       const gap = r.me ? '' : Math.abs(gapM) >= 1000 ? (gapM > 0 ? '+' : '−') + (Math.abs(gapM) / 1000).toFixed(1) + ' km' : (gapM >= 0 ? '+' : '−') + Math.abs(Math.round(gapM)) + ' m';
       const wkg = (r.power / (r.me ? profile.weight : r.weight || 75)).toFixed(1);
       const v = r.voice ? (r.muted ? '🔇' : r.speaking ? '<span class="spk">🔊</span>' : '🎧') : '';
-      return `<li class="${r.me ? 'me' : ''}"><span class="dot" style="background:${esc(r.color)}"></span>` +
+      return `<li class="${r.me ? 'me' : ''}${rideOnFlash.get(r.me ? myId : r.id) > Date.now() - 1600 ? ' flash' : ''}"><span class="dot" style="background:${esc(r.color)}"></span>` +
         `<span class="nm">${esc(r.avatar)} ${esc(r.name)} ${v}${r.finished ? ' 🏁' : ''}</span>` +
         `<span class="gap">${gap}</span><span class="w">${wkg} W/kg</span>` +
-        (r.me ? '<span></span>' : `<button class="tp" data-tp="${esc(r.id)}" title="Dołącz do ${esc(r.name)}">↪</button>`) + '</li>';
+        (r.me ? `<span class="acts">${state.rideOns ? '👍' + state.rideOns : ''}</span>` : `<span class="acts"><button class="ro" data-ro="${esc(r.id)}" title="Ride on dla ${esc(r.name)}" ${rideOnSent.get(r.id) > Date.now() - 10000 ? 'disabled' : ''}>👍</button><button class="tp" data-tp="${esc(r.id)}" title="Dołącz do ${esc(r.name)}">↪</button></span>`) + '</li>';
     }).join('');
     if (html !== $('riders').dataset.html) { $('riders').innerHTML = html; $('riders').dataset.html = html; }
   }

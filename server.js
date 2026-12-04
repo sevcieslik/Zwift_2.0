@@ -8,6 +8,7 @@ const { buildRoute } = require('./lib/gpx');
 const osm = require('./lib/osm');
 const bots = require('./lib/bots');
 const { tileHandler, MOCK: TILE_MOCK, setMockRoutes, lidarEnabled } = require('./lib/tiles');
+const segments = require('./lib/segments');
 
 const PORT = process.env.PORT || 3000;
 const ROUTES_DIR = path.join(__dirname, 'routes');
@@ -93,6 +94,7 @@ function getRoute(id) {
       if (!snapLogged.has(id)) { snapLogged.add(id); console.log(`Trasa ${id}: dopasowana do dróg OSM (${st.coverage}% punktów, średnio ${st.meanOffset} m korekty)`); }
     } else fetchRoadsLater(id, route);
     if (roads) fetchBuildingsLater(id, route);
+    route.segments = segments.findSegments(route);
     routeCache.set(id, route);
     return route;
   } catch (e) {
@@ -159,13 +161,14 @@ const riderColor = (r) => KIT_COLORS[r.appearance.kit] || r.appearance.jersey;
 
 function eventPublic(room) {
   const e = room.event;
-  return e ? { startAt: e.startAt, hostId: e.hostId, participants: [...e.participants] } : null;
+  return e ? { startAt: e.startAt, hostId: e.hostId, together: !!e.together, participants: [...e.participants] } : null;
 }
 function riderPublic(p, now) {
   return {
     id: p.id, name: p.name, color: riderColor(p), appearance: p.appearance, weight: p.weight, height: p.height,
     dist: p.dist, lap: p.lap, speed: p.speed, power: p.power, cadence: p.cadence, hr: p.hr,
     voice: p.voice, muted: p.muted, finished: p.finished, age: now - p.t, bot: p.bot ? p.bot.mode : undefined,
+    seg: p.seg ? { id: p.seg.id, t: Math.round(now - p.seg.t0) } : undefined, rideOns: p.rideOns || 0,
   };
 }
 function roomPublic(room) {
@@ -174,6 +177,7 @@ function roomPublic(room) {
     code: room.code, routeId: room.routeId, hostId: room.hostId, now,
     event: eventPublic(room),
     riders: [...room.riders.values()].map((p) => riderPublic(p, now)),
+    results: room.results || {},
   };
 }
 
@@ -239,6 +243,7 @@ io.on('connection', (socket) => {
     rider.cadence = num(u.cadence, 0, 250) | 0;
     rider.hr = num(u.hr, 0, 250) | 0;
     rider.finished = !!u.finished;
+    rider.test = !!u.test;
     rider.t = Date.now();
   });
 
@@ -254,10 +259,12 @@ io.on('connection', (socket) => {
   socket.on('event:create', (msg) => {
     if (!room || room.hostId !== socket.id) return;
     const minutes = num(msg && msg.minutes, 0.5, 240, 5);
-    room.event = { startAt: Date.now() + minutes * 60000, hostId: socket.id, participants: new Set([socket.id]) };
+    room.event = { startAt: Date.now() + minutes * 60000, hostId: socket.id, together: !!(msg && msg.together), participants: new Set([socket.id]) };
+    room.results = {}; // a new group ride: fresh segment results
+    io.to(room.code).emit('segment:reset');
     for (const b of room.riders.values()) if (b.bot) { b.dist = 0; b.lap = 0; b.bot.v = 0; b.power = 0; room.event.participants.add(b.id); }
     const host = room.riders.get(socket.id);
-    io.to(room.code).emit('chat', { system: true, event: true, text: `${host.name} planuje jazdę grupową – start za ${minutes < 1 ? Math.round(minutes * 60) + ' s' : Math.round(minutes) + ' min'}. Kliknij „Dołącz do eventu”.` });
+    io.to(room.code).emit('chat', { system: true, event: true, text: `${host.name} planuje jazdę grupową${room.event.together ? ' (trzymamy się razem)' : ''} – start za ${minutes < 1 ? Math.round(minutes * 60) + ' s' : Math.round(minutes) + ' min'}. Kliknij „Dołącz do eventu”.` });
   });
   socket.on('event:join', (_m, ack) => {
     if (!room || !room.event || Date.now() > room.event.startAt) return ack && ack({ error: 'Event już wystartował lub nie istnieje' });
@@ -293,6 +300,17 @@ io.on('connection', (socket) => {
     if (!room) return;
     for (const [id, p] of room.riders) if (p.bot) { room.riders.delete(id); if (room.event) room.event.participants.delete(id); io.to(room.code).emit('room:left', { id }); }
     io.to(room.code).emit('chat', { system: true, text: 'Boty usunięte.' });
+  });
+
+  // ---- Ride on 👍 ----
+  socket.on('rideon', (msg) => {
+    const me = room && room.riders.get(socket.id), to = room && msg && room.riders.get(String(msg.to));
+    if (!me || !to || to === me) return;
+    me.rideOnSent ||= {};
+    if (Date.now() - (me.rideOnSent[to.id] || 0) < 10000) return;
+    me.rideOnSent[to.id] = Date.now();
+    giveRideOn(room, me, to);
+    if (to.bot && Math.random() < 0.8) setTimeout(() => { if (room && room.riders.has(to.id) && room.riders.has(me.id)) giveRideOn(room, to, me); }, 1500 + Math.random() * 3000);
   });
 
   socket.on('chat', (text) => {
@@ -350,6 +368,11 @@ io.on('connection', (socket) => {
   }
 });
 
+function giveRideOn(room, from, to) {
+  to.rideOns = (to.rideOns || 0) + 1;
+  io.to(room.code).emit('rideon', { from: from.id, fromName: from.name, to: to.id, toName: to.name });
+}
+
 // Broadcast room state ~4x per second.
 setInterval(() => {
   const now = Date.now();
@@ -357,7 +380,23 @@ setInterval(() => {
     const route = getRoute(r.routeId);
     if (route) bots.stepBots(r, route, (now - (r.lastBotStep || now)) / 1000, now);
     r.lastBotStep = now;
-    if (r.event && now > r.event.startAt + 60000) r.event = null;
+    if (r.event && now > r.event.startAt + 60000 && !r.event.together) r.event = null;
+    if (r.event && r.event.together && now > r.event.startAt + 6 * 3600e3) r.event = null;
+    if (route) {
+      for (const p of r.riders.values()) {
+        p.color = riderColor(p);
+        const res = segments.track(r, route, p, now);
+        if (!res) continue;
+        io.to(r.code).emit('segment:done', res);
+        if (res.rank === 1 && res.pb && res.board.length > 1) io.to(r.code).emit('chat', { system: true, event: true, text: `🏆 ${res.rider} – najlepszy czas: ${res.name} (${res.timeTxt})` });
+      }
+      // bots now and then give a ride on to a human nearby
+      for (const b of r.riders.values()) {
+        if (!b.bot || Math.random() > 0.25 / 300) continue;
+        const near = [...r.riders.values()].filter((h) => !h.bot && Math.abs((h.lap - b.lap) * route.total + h.dist - b.dist) < 120);
+        if (near.length) giveRideOn(r, b, near[Math.floor(Math.random() * near.length)]);
+      }
+    }
     io.to(r.code).emit('room:state', {
       now, hostId: r.hostId, event: eventPublic(r),
       riders: [...r.riders.values()].map((p) => riderPublic(p, now)),

@@ -15,7 +15,7 @@ const R_EARTH = 6371008.8, toRad = (d) => (d * Math.PI) / 180;
 const CH = 500;            // chunk size (m)
 const SEG = 36;            // cells per chunk side (~14 m triangles)
 const RADIUS = 3000;       // ground chunks within this distance of the rider
-const PROP_R = 1500;       // props on chunks within this distance
+const PROP_R = () => QUALITY.propR || 1200; // props on chunks within this distance
 const DEM_Z = 12;          // ~25 m elevation model
 const FAR = { size: 34000, seg: 110, z: 9, snap: 6000 };
 const BUDGET_MS = 5;       // building work per frame
@@ -229,7 +229,7 @@ export class StylizedWorld {
     // props in / out with distance
     for (const c of this.chunks.values()) {
       const dd = Math.hypot((c.i + 0.5) * CH - x, (c.j + 0.5) * CH - z);
-      if (c.props && (dd > PROP_R + 600 || c.propsQ !== QUALITY.level)) { this._dropProps(c); }
+      if (c.props && (dd > PROP_R() + 600 || c.propsQ !== QUALITY.level)) { this._dropProps(c); }
     }
     this.clouds.update(x, z, this.base);
     this._work(x, z);
@@ -252,7 +252,7 @@ export class StylizedWorld {
         const ok = this.online ? this._need(x0 - 30, z0 - 30, x0 + CH + 30, z0 + CH + 30) : true;
         if (ok !== true) continue; // tiles on their way
         this._buildGround(c);
-      } else if (!c.props && dd < PROP_R) {
+      } else if (!c.props && dd < PROP_R()) {
         this._buildProps(c);
       }
     }
@@ -362,7 +362,8 @@ export class StylizedWorld {
       const y = this._gridH(c, x, z);
       if (y + this.base > 330) continue;
       const f = this._field(x, z), fr = this._field(x + HS, z), fd = this._field(x, z + HS);
-      const keep = hash2(f[0] * 3 + 1, f[1] * 5 + 2) < 0.8 * dens + 0.15;
+      let keep = hash2(f[0] * 3 + 1, f[1] * 5 + 2) < 0.8 * dens + 0.15;
+      if (keep && di < 24) { const [rd, , ri] = this.nearest(x, z, true); if (rd < this.track.hw[ri] + 5) keep = false; } // never on or right at the road
       if (keep && (f[0] !== fr[0] || f[1] !== fr[1])) lists.hedge.push([x + HS / 2, this._gridH(c, x + HS / 2, z), z, 1, Math.PI / 2 + (hash2(gx, gz) - 0.5) * 0.3]);
       if (keep && (f[0] !== fd[0] || f[1] !== fd[1])) lists.hedge.push([x, this._gridH(c, x, z + HS / 2), z + HS / 2, 1, (hash2(gz, gx) - 0.5) * 0.3]);
       if (keep && (f[0] !== fr[0] || f[1] !== fd[1]) && hash2(gx * 7, gz * 3) < 0.035) lists[hash2(gx, gz * 9) < 0.5 ? 'tree' : 'tree2'].push([x, y, z, 0.9 + hash2(gz, gx * 3) * 0.5, hash2(gx, gz) * 6.28]);
@@ -378,7 +379,10 @@ export class StylizedWorld {
         const o = hw[i] + 2.2, nx = (-tz / L) * side, nz = (tx / L) * side;
         const px = x + tx / 2 + nx * o, pz = z + tz / 2 + nz * o;
         if (this.nearest(px, pz, true)[0] < hw[i] + 1.5) continue; // don't cross other roads
-        lists.wall.push([px, this._gridH(c, px, pz), pz, L + 0.15, Math.atan2(tx, tz)]);
+        const py = this._gridH(c, px, pz);
+        // lowland lanes have hedgerows, the uplands dry-stone walls
+        if (py + this.base < 220 + vnoise(r.dist[i] / 400, 7) * 80) lists.hedge.push([px, py, pz, 0.85, Math.atan2(tx, tz)]);
+        else lists.wall.push([px, py, pz, L + 0.15, Math.atan2(tx, tz)]);
       }
     }
     const g = new THREE.Group();
@@ -529,7 +533,7 @@ function makePropKit() {
     flowers: merge([
       ...[[0, 0, [0.95, 0.85, 0.3]], [0.5, 0.3, [0.95, 0.95, 0.95]], [-0.4, 0.4, [0.85, 0.45, 0.7]], [0.2, -0.5, [0.95, 0.85, 0.3]], [-0.5, -0.3, [0.95, 0.95, 0.95]]].map(([a, b, c]) => geoWithColor(T(new THREE.OctahedronGeometry(0.09, 0), a, 0.12, b), c)),
     ]),
-    wall: merge([geoWithColor(jitter(T(new THREE.BoxGeometry(0.55, 1.4, 1, 1, 2, 3), 0, 0.2, 0), 0.07, 21), [0.54, 0.52, 0.47])]),
+    wall: merge([geoWithColor(jitter(T(new THREE.BoxGeometry(0.55, 1.4, 1, 1, 2, 3), 0, 0.2, 0), 0.07, 21), [0.5, 0.48, 0.43])]),
   };
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   // trees and hedges sway in the wind (tops move, roots stay)
