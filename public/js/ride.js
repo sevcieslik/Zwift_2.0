@@ -156,7 +156,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     const mark = (id, done, active) => { $(id).classList.toggle('done', done); $(id).classList.toggle('active', !done && active); };
     mark('ldGround', ground, true);
     mark('ldObjects', objects, ground);
-    $('ldBarIn').style.width = Math.max(4, Math.round(((ground ? 1 : 0) + (objects ? 1 : 0)) * 50 - (st.pending ? 3 : 0))) + '%';
+    $('ldBarIn').style.width = Math.max(4, Math.round((st.frac ?? (ground ? 1 : 0)) * 80 + (objects ? 20 : 0))) + '%';
     $('ldTiles').textContent = st.pending ? `pobieram dane: ${st.pending} w kolejce, ${st.loaded} gotowe` : (st.online ? '' : 'brak połączenia z serwerem map – teren zastępczy');
     const el = performance.now() - loading.t0;
     if (el > 12000) $('ldSkip').classList.remove('hidden');

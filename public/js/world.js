@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { KITS } from './kits.js';
 import { RiderModel } from './rider.js';
-import { Terrain } from './terrain.js';
+import { StylizedWorld, WIND } from './stylworld.js';
 import { CameraRig } from './camera.js';
 import { WarpFX } from './warp.js';
-import { WIND } from './objects.js';
 import { Atmosphere } from './atmosphere.js';
 import { QUALITY } from './quality.js';
 
@@ -148,8 +147,7 @@ export class World {
     this._buildIndex();
     this.roadWet = { value: 0 };
     this._buildRoad();
-    this.terrain = new Terrain(this.scene, this.track, (x, z, lim) => this.nearest(x, z, lim), { lidar: opts.lidar, onRoad: (a, b) => this.updateRoad(a, b) });
-    this.terrain.skyColor = this.atmo.horizon; // lakes reflect the sky
+    this.terrain = new StylizedWorld(this.scene, this.track, (x, z, lim) => this.nearest(x, z, lim), { lidar: opts.lidar });
     this.riders = new Map();
     this.camPos = null;
     this.scene.add(this.camera); // camera children (warp streaks) must be in the scene

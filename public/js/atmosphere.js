@@ -16,7 +16,7 @@ export const WEATHERS = [
 export const WINDS = [['auto', 'Zmienny'], ['0', 'Bez wiatru'], ['3', 'Lekki (3 m/s)'], ['7', 'Silny (7 m/s)']];
 
 const PRESET = { // cloud cover, rain, fog visibility (m)
-  clear: { cloud: 0.12, rain: 0, vis: 26000 },
+  clear: { cloud: 0.12, rain: 0, vis: 16000 },
   cloudy: { cloud: 0.75, rain: 0, vis: 9000 },
   fog: { cloud: 0.6, rain: 0, vis: 260 },
   rain: { cloud: 0.95, rain: 1, vis: 1600 },
@@ -35,11 +35,11 @@ export class Atmosphere {
     this.horizon = new THREE.Color(0xc9dcec);
     this.top = new THREE.Color(0x2f6fc0);
     this.sunColor = new THREE.Color(0xfff0d8);
-    this.state = { hour: 16, cloud: 0.2, rain: 0, vis: 26000, wet: 0, windSpeed: 3, windFrom: 4.0 };
+    this.state = { hour: 16, cloud: 0.2, rain: 0, vis: 16000, wet: 0, windSpeed: 3, windFrom: 4.0 };
     this.t = 0;
 
     scene.background = this.horizon;
-    scene.fog = new THREE.Fog(this.horizon.clone(), 500, 26000);
+    scene.fog = new THREE.Fog(this.horizon.clone(), 400, 16000);
     this.sky = this._sky();
     scene.add(this.sky);
     this.hemi = new THREE.HemisphereLight(0xd8e8ff, 0x4f5a3a, 1.5);
@@ -160,7 +160,7 @@ export class Atmosphere {
     const cloud = Math.max(0.05, Math.min(1, n * 1.25 - 0.1));
     const rain = smooth(0.78, 0.95, n);
     const fogB = smooth(0.85, 1, 0.5 + 0.5 * Math.sin(t / 31 + 2.2)) * (1 - rain);
-    const vis = 26000 * (1 - cloud * 0.55) * (1 - rain * 0.9) * (1 - fogB * 0.97);
+    const vis = 16000 * (1 - cloud * 0.55) * (1 - rain * 0.9) * (1 - fogB * 0.97);
     return { cloud, rain, vis: Math.max(300, vis) };
   }
   _wind() {
@@ -234,7 +234,7 @@ export class Atmosphere {
     // fog: fog distance from visibility, colour = horizon
     const fog = this.scene.fog;
     fog.color.copy(this.horizon);
-    fog.far = Math.min(26000, S.vis);
+    fog.far = Math.min(16000, S.vis);
     fog.near = Math.min(400, S.vis * 0.03);
     this.scene.background = this.horizon;
 

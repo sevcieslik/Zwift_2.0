@@ -42,15 +42,15 @@ Gra liczy jazdę także wtedy, gdy karta jest w tle, ale najlepiej trzymać ją 
 
 ## Teren i grafika
 
-Teren 3D buduje się z prawdziwych danych dla okolicy trasy:
+Świat jest stylizowany, w duchu low-poly: płaskie cieniowanie, żywe kolory, bez ciężkich tekstur. Ma wyglądać przyjemnie i działać płynnie także na zwykłym laptopie, a nie udawać zdjęcie.
 
-- **Wysokość w Walii: lidar 1 m.** Numeryczny model terenu Welsh Government / Natural Resources Wales (Open Government Licence v3.0), jeden plik COG dla całej Walii. Serwer czyta z niego tylko fragmenty wokół kolarza (zapytania HTTP o zakres bajtów) i przelicza je na kafle mapy.
-- **Wysokość poza Walią** (albo gdy lidar jest niedostępny): [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS Open Data), rozdzielczość ok. 30 m.
-- **Wygląd terenu:** zdjęcia satelitarne [Sentinel-2 cloudless](https://s2maps.eu) od EOX, na licencji CC BY-NC-SA 4.0, czyli tylko do użytku niekomercyjnego (klubowy użytek jest OK). Drzewa stoją tam, gdzie zdjęcia pokazują las.
-- **Dopasowanie do drogi:** droga zachowuje wysokość z pliku GPX, a teren jest do niej wyrównywany. Liczona jest różnica między GPX a mapą wysokości wzdłuż trasy.
-- **Plan bliski i daleki:** szczegółowy teren ok. 3 km wokół kolarza i daleki plan do ok. 20 km (góry na horyzoncie).
+- **Ukształtowanie terenu jest prawdziwe.** W Walii pochodzi z lidaru (Welsh Government / Natural Resources Wales, Open Government Licence v3.0), a poza Walią z [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS Open Data). Gra potrzebuje tylko zgrubnych kafli (ok. 40 m i 300 m na piksel), więc wczytanie okolicy trwa kilka sekund.
+- **Droga zachowuje wysokość z GPX**, a teren jest do niej dociągany, zarówno blisko, jak i na dalekim planie.
+- **Krajobraz jest generowany:** mozaika pól z żywopłotami, łąki, wrzosowiska, skały na stromych zboczach, lasy iglaste i liściaste, pojedyncze drzewa, kamienne murki przy drodze, owce i kwiaty. Wszystko jest powtarzalne, więc każdy w grupie widzi to samo.
+- **Plan bliski i daleki:** szczegółowy teren ok. 3 km wokół kolarza i góry na horyzoncie do ok. 17 km. Bliski teren buduje się po kawałku w każdej klatce, z limitem czasu, żeby nie było przycięć.
+- Chmury dryfują z wiatrem, a drzewa kołyszą się tym mocniej, im mocniej wieje.
 
-Kafle pobiera serwer aplikacji (`/tiles/...`) i zapisuje je w pamięci podręcznej na dysku. Przeglądarki graczy nie łączą się z zewnętrznymi serwisami. Jeśli danych nie da się pobrać, gra pokazuje teren zastępczy, czyli wygenerowane pagórki.
+Kafle wysokości pobiera serwer aplikacji (`/tiles/...`) i zapisuje je w pamięci podręcznej na dysku. Jeśli danych nie da się pobrać, gra pokazuje wygenerowane pagórki.
 
 Zmienne środowiskowe (opcjonalne):
 
@@ -58,17 +58,9 @@ Zmienne środowiskowe (opcjonalne):
 |---|---|
 | `LIDAR_COG_URL` | Plik lidarowy COG w układzie EPSG:27700 (domyślnie walijski DTM 1 m; pusta wartość wyłącza lidar) |
 | `ELEV_TILES_URL` | Inne źródło kafli wysokości w formacie Terrarium (`{z}/{x}/{y}`) |
-| `SAT_TILES_URL` | Inne źródło zdjęć satelitarnych (`{z}/{x}/{y}`) |
 | `TILE_CACHE_DIR` | Katalog pamięci podręcznej kafli (domyślnie katalog tymczasowy) |
 | `TILE_MOCK=1` | Teren testowy bez internetu (do pracy lokalnej) |
-
-### Malowany teren z OpenStreetMap
-
-Ziemia nie jest już rozmazanym zdjęciem satelitarnym. Serwer pobiera wektorowe kafle OpenStreetMap z OpenFreeMap (bez klucza, `/vt/z/x/y`, cache na dysku), a gra maluje z nich mapę pokrycia terenu: łąki, pola, wrzosowiska, las, skały i piargi, wodę, zabudowę, mokradła, piasek, asfalt bocznych dróg i ścieżki. Każda klasa ma ostrą, powtarzalną teksturę, granice są miękkie, strome zbocza robią się skaliste, a jeziora dostają płaską taflę wody z odbiciem nieba. Jeśli kafle są niedostępne, gra wraca do zdjęć satelitarnych. Atrybucja: „OpenFreeMap © OpenMapTiles, dane © OpenStreetMap”.
-
-### Drzewa, żywopłoty i murki z lidaru
-
-W Walii gra pobiera też model powierzchni (LiDAR DSM 1 m, ten sam serwer co DTM). Różnica DSM − DTM to wysokość tego, co stoi na ziemi. Z niej gra stawia drzewa w miejscach prawdziwych koron, z prawdziwą wysokością i szerokością, a wzdłuż drogi żywopłoty (≥ 1,35 m) i kamienne murki (niższe). Poza Walią drzewa są zgadywane ze zdjęć satelitarnych jak wcześniej. Pierwsze wczytanie okolicy trwa dłużej (serwer czyta dwa pliki lidaru), potem kafle są w cache.
+| `PREWARM=0` | Bez rozgrzewania cache wysokości po starcie serwera |
 
 ### Boty testowe
 
@@ -78,19 +70,15 @@ W panelu „Grupa” → **🤖 Boty testowe** każdy może dodać 1–8 botów 
 
 Przycisk **🌤️ Pogoda** w grze: pora dnia (także czas rzeczywisty i szybki cykl dnia), pogoda (słonecznie, pochmurno, mgła, deszcz albo „Zmienna”) i wiatr. „Zmienna” pogoda i wiatr wynikają z zegara serwera i nazwy przejazdu, więc cała grupa ma to samo. Wiatr zmienia prędkość (opór powietrza) i opór trenażera (FTMS wind speed). Deszcz moczy drogę, a sucha robi się po kilku minutach. Dźwięki (wiatr, opony, wolnobieg, łańcuch, deszcz, ptaki) są generowane w przeglądarce, wyłącza je przycisk **🔊 Dźwięk**.
 
-### Budynki
+### Dane OSM w repozytorium
 
-Obrysy budynków pobierane są z OpenStreetMap (pas ~250 m wzdłuż trasy, plik `routes/<trasa>.buildings.json`, pobierany raz po drogach). Wysokość pochodzi z tagów OSM albo z lidaru. Prostokątne domy dostają dwuspadowy dach z łupka, a pozostałe płaski. Ściany są tynkowane albo kamienne, z oknami na każdym piętrze. Ten plik też warto dodać do repozytorium.
+Kafle wektorowe OpenStreetMap potrzebne trasom leżą w repozytorium (`data/vt`), więc gra niczego nie pobiera z OpenFreeMap. Po dodaniu nowej trasy: `npm run bake`, potem `git add data/vt`. Z tych kafli serwer przy starcie wyciąga drogi do dopasowania trasy, bez Overpass.
 
-### Dane OSM w repozytorium i rozgrzewanie lidaru
-
-Kafle wektorowe OpenStreetMap potrzebne trasom leżą w repozytorium (`data/vt`, ok. 11 MB), więc gra niczego nie pobiera z OpenFreeMap. Po dodaniu nowej trasy: `npm run bake`, potem `git add data/vt`. Z tych samych kafli serwer przy starcie (w ułamku sekundy) wyciąga drogi do dopasowania trasy i obrysy budynków, bez Overpass.
-
-Lidar jest za duży do repozytorium (setki MB), dlatego serwer po starcie w tle „rozgrzewa” cache wzdłuż wszystkich tras, zaczynając od startu (wyłączenie: `PREWARM=0`). Pierwsze uruchomienie zajmuje kilkadziesiąt minut pracy w tle, potem wszystko jest na dysku.
+Po starcie serwer w tle pobiera do cache kafle wysokości wzdłuż wszystkich tras (to kilka minut).
 
 ### Jakość grafiki
 
-W panelu 🌤️ Pogoda → **Grafika**: Niska / Średnia / Wysoka (liczba drzew i liści w koronach, dalekie lasy, cienie, rozdzielczość). Obok widać liczbę klatek na sekundę. W konsoli (F12) gra wypisuje kroki budowania terenu dłuższe niż 30 ms.
+W panelu 🌤️ Pogoda → **Grafika**: Niska / Średnia / Wysoka (cienie i rozdzielczość). Obok widać liczbę klatek na sekundę.
 
 ### Dopasowanie trasy do dróg (OpenStreetMap)
 
@@ -138,7 +126,7 @@ Rozmowa jest w układzie „każdy z każdym”, więc sprawdza się dobrze do o
 |---|---|
 | `server.js` | Express + Socket.IO: trasy, lista aktywnych przejazdów, grupy, jazdy grupowe, czat, sygnalizacja WebRTC |
 | `lib/gpx.js` | Parsowanie GPX, wygładzanie wysokości i nachylenia, przeliczanie na metry |
-| `public/js/world.js` | Świat 3D (Three.js): droga, teren generowany wokół kolarza, drzewa, kolarze, kamera |
+| `public/js/world.js` | Świat 3D (Three.js): droga, atmosfera, kolarze, kamera |
 | `public/js/physics.js` | Fizyka: moc → prędkość (opór powietrza, toczenia, grawitacja, drafting) |
 | `public/js/trainer.js` | Web Bluetooth: FTMS (odczyt i sterowanie nachyleniem), Cycling Power, Heart Rate |
 | `public/js/voice.js` | Rozmowy głosowe WebRTC i wskaźnik mówienia |
@@ -148,15 +136,12 @@ Rozmowa jest w układzie „każdy z każdym”, więc sprawdza się dobrze do o
 | `public/js/recorder.js` | Zapis jazdy, historia, eksport GPX/TCX |
 | `public/js/ride.js` | Logika jazdy: teleporty, eventy, garderoba, podsumowanie |
 | `public/js/rider.js` | Rower i kolarz (nogi na pedałach liczone na bieżąco) |
-| `public/js/terrain.js` | Teren z danych wysokościowych i zdjęć satelitarnych, drzewa |
+| `public/js/stylworld.js` | Stylizowany świat low-poly: teren z mapy wysokości, pola, lasy, murki, owce, chmury |
 | `public/js/camera.js` | Kamera: widoki, obrót myszą, zoom |
 | `public/js/warp.js` | Efekt hiper focus (post-processing, smugi, punkt skupienia) |
 | `lib/bots.js` | Boty testowe (symulacja na serwerze) |
 | `lib/osm.js` | Dopasowanie trasy GPS do dróg z OpenStreetMap |
-| `public/js/landcover.js` | Pokrycie terenu z OSM (kafle wektorowe), tekstury, woda |
 | `lib/vectortiles.js` | Proxy i cache kafli wektorowych OpenFreeMap |
-| `public/js/objects.js` | Drzewa, żywopłoty i murki z lidaru (DSM − DTM) |
-| `public/js/buildings.js` | Budynki z OSM + wysokość z lidaru |
 | `public/js/atmosphere.js` | Pora dnia, niebo z chmurami, mgła, deszcz, wiatr |
 | `public/js/audio.js` | Dźwięki jazdy (Web Audio, bez plików) |
 | `lib/tiles.js` | Pobieranie kafli map przez serwer, z pamięcią podręczną |
