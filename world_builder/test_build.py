@@ -1,0 +1,48 @@
+import argparse
+import json
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from world_builder.build import build, sample_surface, terrain_mesh, road_mesh
+
+
+class BuilderTests(unittest.TestCase):
+    def test_triangle_interpolation(self):
+        h=np.array([[0.,0.],[0.,4.]])
+        self.assertAlmostEqual(float(sample_surface(h,0.25,0.25,1)),0)
+        self.assertAlmostEqual(float(sample_surface(h,0.75,0.75,1)),2)
+
+    def test_upward_winding(self):
+        h=np.zeros((3,3))
+        for p, _, idx in [terrain_mesh(h,1),road_mesh(np.array([[1.,0.5],[1.,1.5]]),h,1,0.5)]:
+            v=p[np.asarray(idx).reshape(-1,3)]
+            n=np.cross(v[:,1]-v[:,0],v[:,2]-v[:,0])
+            self.assertTrue((n[:,1]>0).all())
+
+    def test_synthetic_end_to_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"test.gpx"
+            path.write_text('<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'
+                            '<trkpt lat="53.073157" lon="-4.143379"/><trkpt lat="53.073157" lon="-4.143379"/>'
+                            '<trkpt lat="53.083157" lon="-4.143379"/></trkseg></trk></gpx>')
+            out=Path(tmp)/"out"
+            m=build(argparse.Namespace(gpx=path,out=out,crs="EPSG:27700",start=0,length=1000,
+                    spacing=2,buffer=350,road_width=4.6,dem=None,synthetic=True,orthophoto=None))
+            self.assertEqual(m["data_mode"],"synthetic")
+            self.assertEqual(m["route"]["distance_m"][-1],1000)
+            self.assertEqual(m["qa"]["missing_vertices"],0)
+            data=(out/"world.glb").read_bytes()
+            magic,version,length=struct.unpack("<4sII",data[:12])
+            self.assertEqual((magic,version,length),(b"glTF",2,len(data)))
+            n,typ=struct.unpack("<I4s",data[12:20])
+            self.assertEqual(typ,b"JSON")
+            gltf=json.loads(data[20:20+n])
+            self.assertEqual(len(gltf["meshes"]),2)
+            self.assertEqual(json.loads((out/"manifest.json").read_text())["schema"],"svift.world/0.1")
+
+
+if __name__=="__main__":
+    unittest.main()
