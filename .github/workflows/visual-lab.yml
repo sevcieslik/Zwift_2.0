@@ -1,0 +1,23 @@
+name: Visual Lab smoke tests
+on:
+  push:
+    branches: [visual-engine-v2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r world_builder/requirements.txt
+      - run: python -m unittest -v world_builder.test_build
+      - run: python -m world_builder.build --synthetic
+      - run: node --input-type=module --check < public/visual-lab/lab.js
