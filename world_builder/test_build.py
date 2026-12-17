@@ -6,7 +6,10 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from world_builder.build import build, sample_surface, terrain_mesh, road_mesh
+import rasterio
+from rasterio.transform import from_origin
+from pyproj import Transformer
+from world_builder.build import build, sample_surface, terrain_mesh, road_mesh, read_grid
 
 
 class BuilderTests(unittest.TestCase):
@@ -21,6 +24,20 @@ class BuilderTests(unittest.TestCase):
             v=p[np.asarray(idx).reshape(-1,3)]
             n=np.cross(v[:,1]-v[:,0],v[:,2]-v[:,0])
             self.assertTrue((n[:,1]>0).all())
+
+    def test_real_raster_sampling_and_nodata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"dtm.tif"
+            with rasterio.open(path,"w",driver="GTiff",width=20,height=20,count=1,
+                               dtype="float32",crs="EPSG:27700",transform=from_origin(0,20,1,1),
+                               nodata=-9999) as ds:
+                h=np.full((20,20),123.0,dtype=np.float32)
+                h[10,10]=-9999
+                ds.write(h,1)
+            grid=read_grid(str(path),"EPSG:27700",2.5,17.5,1,4)[0]
+            np.testing.assert_allclose(grid,123)
+            missing=read_grid(str(path),"EPSG:27700",10.5,9.5,1,2)[0]
+            self.assertTrue(np.isnan(missing[0,0]))
 
     def test_synthetic_end_to_end(self):
         with tempfile.TemporaryDirectory() as tmp:

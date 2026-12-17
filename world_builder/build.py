@@ -35,7 +35,7 @@ def route_section(path, crs, start, length, step=2.0):
     xy = np.column_stack((e, n))
     if not np.isfinite(xy).all():
         raise ValueError("GPX cannot be projected.")
-    # Remove GPS jitter/duplicates, but preserve the last distinct point.
+    # Remove consecutive GPS jitter/duplicates before measuring chainage.
     keep = [0]
     for i in range(1, len(xy)):
         if np.linalg.norm(xy[i] - xy[keep[-1]]) >= 2:
@@ -198,7 +198,7 @@ def build(args):
     write_glb(out/"world.glb", [("Terrain", terrain, [0.23, 0.31, 0.15, 1]),
                                ("Road", road, [0.12, 0.12, 0.12, 1])])
     path_y = sample_surface(heights, local[:, 0], local[:, 1], step)+0.15
-    # Centre camera on the same road triangles as exported, with explicit eye height in viewer.
+    # Centreline height is sampled from the terrain; road grading is a future stage.
     route_xyz = np.column_stack([local[:, 0], path_y, local[:, 1]])
     manifest = dict(schema="svift.world/0.1", data_mode="synthetic" if args.synthetic else "real_dtm",
                     source=dict(gpx=Path(args.gpx).name, gpx_sha256=hashlib.sha256(Path(args.gpx).read_bytes()).hexdigest(),
@@ -233,7 +233,12 @@ def main():
     dem.add_argument("--dem", help="Georeferenced DTM GeoTIFF/COG; default is the Welsh DTM.")
     dem.add_argument("--synthetic", action="store_true", help="Explicit offline smoke test; never real data.")
     p.add_argument("--orthophoto", help="Optional georeferenced RGB GeoTIFF; licensed by the operator.")
-    build(p.parse_args())
+    args = p.parse_args()
+    try:
+        build(args)
+    except Exception:
+        print('BUILD FAILED. An existing manifest may belong to an earlier successful build; do not benchmark it as new data.')
+        raise
 
 
 if __name__ == "__main__":

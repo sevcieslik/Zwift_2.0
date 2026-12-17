@@ -11,7 +11,7 @@ const speed = 30 / 3.6;
 const result = (label, values) => {
   const data = { renderer: label, dataMode: manifest.data_mode, route: manifest.source.gpx,
     section: manifest.section, viewport: [renderer.domElement.width, renderer.domElement.height],
-    speed_kmh: 30, assetLoadMs: Math.round(loadMs), sampleSeconds: 30,
+    speed_kmh: 30, assetLoadMs: Math.round(loadMs), sampleSeconds: values.reduce((a,b)=>a+b,0)/1000,
     frames: values.length, fps: 1000*values.length/values.reduce((a,b)=>a+b,0),
     p95FrameMs: [...values].sort((a,b)=>a-b)[Math.ceil(values.length*0.95)-1] };
   const a = document.createElement('a');
@@ -34,7 +34,8 @@ function sample(s){
 function frame(now){
   const raw=last?now-last:0; last=now;
   const dt=Math.min(0.1,raw/1000);
-  if(running) distance=Math.min(manifest.section.length_m,distance+speed*dt);
+  if(benchmark) distance=Math.min(manifest.section.length_m,speed*(now-benchmark)/1000);
+  else if(running) distance=Math.min(manifest.section.length_m,distance+speed*dt);
   if(distance>=manifest.section.length_m)running=false;
   const p=sample(distance),target=sample(distance+18);
   if(target.distanceTo(p)<0.1)target.copy(p).add(p.clone().sub(sample(distance-10)));
@@ -44,11 +45,12 @@ function frame(now){
   if(raw>0){fps=fps?fps*0.95+1000/raw*0.05:1000/raw;}
   if(benchmark && raw>0){
     frames.push(raw);
-    if(now-benchmark>=30000){benchmark=null; result(mode,frames); $('bench').disabled=false;}
+    if(now-benchmark>=30000){benchmark=null; result(mode,frames); setBenchControls(false);}
   }
   $('seek').value=distance;
   $('stats').textContent=distance.toFixed(0)+' m / '+manifest.section.length_m+' m · '+fps.toFixed(0)+' FPS · 30 km/h';
 }
+function setBenchControls(active){for(const id of ['bench','play','reset','seek'])$(id).disabled=active;}
 async function init(){
   if(mode==='webgpu'){
     if(!navigator.gpu)throw Error('WebGPU unavailable. Try Chrome/Edge with a supported GPU.');
@@ -86,8 +88,8 @@ async function init(){
   $('play').onclick=()=>{running=!running;};
   $('reset').onclick=()=>{distance=0;running=true;};
   $('seek').oninput=e=>{distance=Number(e.target.value);running=false;};
-  $('bench').onclick=()=>{distance=0;running=true;frames=[];benchmark=performance.now();last=benchmark;$('bench').disabled=true;};
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&benchmark){benchmark=null;frames=[];$('bench').disabled=false;$('msg').textContent+=' | benchmark cancelled (tab hidden)';}});
+  $('bench').onclick=()=>{distance=0;running=true;frames=[];benchmark=performance.now();last=benchmark;setBenchControls(true);};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&benchmark){benchmark=null;frames=[];setBenchControls(false);$('msg').textContent+=' | benchmark cancelled (tab hidden)';}});
   renderer.setAnimationLoop(frame);
 }
 init().catch(e=>{$('msg').textContent='ERROR: '+e.message;console.error(e);});

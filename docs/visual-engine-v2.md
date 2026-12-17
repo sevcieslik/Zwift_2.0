@@ -13,7 +13,7 @@ From the repository root on branch visual-engine-v2:
     npm ci
     npm start
 
-Open http://localhost:3000/visual-lab/ in Chrome or Edge. WebGL is the baseline. Add ?renderer=webgpu to test the existing Three.js r170 WebGPU implementation. Run the 30-second benchmark and save the downloaded JSON. Keep the browser visible and window at the same 1920x1080 size for each run. Do not compare runs if the backend failed to initialise or the geometry/data differ.
+Open http://localhost:3000/visual-lab/ in Chrome or Edge. WebGL is the baseline. Add ?renderer=webgpu to test the existing Three.js r170 WebGPU implementation. Run the 30-second benchmark and save the downloaded JSON. Keep the browser visible and viewport at the same 1920x1080 size for each run. The benchmark advances along the route by wall-clock time, independent of FPS. Do not compare runs if the backend failed to initialise or the geometry/data differ.
 
 Default input is the first 1,000 m of routes/snowdonia-rally.gpx, projected into EPSG:27700, and the Welsh DTM COG already referenced in lib/lidar.js. The terrain is 505 x 505 vertices, with spacing at least 2 m; extent grows to include the selected route plus buffer. To use a different kilometre:
 
