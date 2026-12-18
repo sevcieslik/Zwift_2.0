@@ -26,12 +26,12 @@ def extract_candidates(route, crs):
     return extract_bbox(crs, [lo[0], lo[1], hi[0], hi[1]])
 
 
-def extract_bbox(crs, bounds, include_context=False):
+def extract_bbox(crs, bounds, include_context=False, allow_missing=False):
     """Read the shared offline MVT adapter for a projected area."""
     to_ll = Transformer.from_crs(crs, 4326, always_xy=True)
     bbox = list(to_ll.transform_bounds(*bounds, densify_pts=21))
     run = subprocess.run(["node", str(ROOT/"scripts/export-visual-osm.mjs")],
-                         input=json.dumps({"bbox": bbox, "includeContext": include_context}), text=True, capture_output=True,
+                         input=json.dumps({"bbox": bbox, "includeContext": include_context, "allowMissing": allow_missing}), text=True, capture_output=True,
                          timeout=30, check=False)
     if run.returncode:
         raise ValueError(run.stderr.strip() or "OSM export failed")

@@ -10,7 +10,6 @@ from pathlib import Path
 import numpy as np
 import shapely
 from shapely.geometry import shape, box, LineString, Point
-from shapely.ops import transform
 from rasterio.features import rasterize
 from rasterio.transform import Affine
 from pyproj import Transformer
@@ -82,7 +81,9 @@ def collect(options, crs, west, north, span):
             g=shapely.make_valid(g);stats["repaired_features"]+=1
         g=g.intersection(box(*f["tileBounds"]))
         if g.is_empty:continue
-        g=transform(local,g).intersection(domain)
+        g=shapely.transform(g,local,interleaved=False)
+        if not g.is_valid:g=shapely.make_valid(g);stats["repaired_projected_features"]+=1
+        g=g.intersection(domain)
         if g.is_empty:continue
         if isbuilding:
             # MVT render_height may be a generalized/default value: not measured.
@@ -125,17 +126,23 @@ def random_field(rng, n, size):
     a=rng.integers(0,256,(n,n),dtype=np.uint8)
     return np.asarray(Image.fromarray(a).resize((size,size),Image.Resampling.BICUBIC),dtype=np.float32)/255-0.5
 
-def save_material_maps(labels, out):
-    """Make a deterministic non-photographic base color and roughness map."""
+def save_cover_color(labels,path,span,offset_x=0,offset_z=0):
+    """Metre-scaled, shared near/far art modulation; no aerial source implied."""
     size=labels.shape[0]
-    rng=np.random.default_rng(18621)
-    variation=(random_field(rng,32,size)*0.32+random_field(rng,128,size)*0.19+
-               random_field(rng,512,size)*0.10+(rng.random(labels.shape,dtype=np.float32)-0.5)*0.06)
-    # Water should not acquire the same land mottling.
-    wet=np.isin(labels,[CODE["water"],CODE["stream_proxy"]])
-    variation[wet]*=0.13
-    rgb=PALETTE[labels]*(1+variation[...,None])
-    Image.fromarray(np.clip(rgb,0,255).astype(np.uint8)).save(out/"terrain-color.jpg",quality=92,subsampling=0)
+    x=(np.arange(size,dtype=np.float32)+.5)*span/size+offset_x
+    z=(np.arange(size,dtype=np.float32)+.5)*span/size+offset_z
+    xx,zz=x[None,:],z[:,None]
+    n=(.13*np.sin(xx/19+np.sin(zz/27))*np.cos(zz/23+np.sin(xx/31))+
+       .09*np.cos(xx/7+zz/9)*np.sin(zz/13-xx/17)+.035*np.sin(xx/1.6+np.sin(zz/2.2))*np.cos(zz/2.7))
+    wet=np.isin(labels,[CODE["water"],CODE["stream_proxy"]]);n[wet]*=.08
+    rgb=PALETTE[labels]*(1+n[...,None])
+    dry=np.isin(labels,[CODE[k] for k in ("grass","heath","scrub","unknown")])
+    fleck=np.maximum(0,np.sin(xx/11+zz/29)*np.sin(zz/8-xx/19))*dry
+    rgb+=fleck[...,None]*np.array([18,9,-5],dtype=np.float32)
+    Image.fromarray(np.clip(rgb,0,255).astype(np.uint8)).save(path,quality=92,subsampling=0)
+
+def save_material_maps(labels,out,span=None):
+    save_cover_color(labels,out/"terrain-color.jpg",float(span or labels.shape[0]))
     Image.fromarray(ROUGH[labels]).save(out/"terrain-roughness.png")
     Image.fromarray(labels).save(out/"landcover-class.png")
 
@@ -149,53 +156,140 @@ def periodic_noise(rng,size,frequency):
             (1-f[None,:])*f[:,None]*coarse[b[:,None],a[None,:]]+
             f[None,:]*f[:,None]*coarse[b[:,None],b[None,:]])
 
-def detail_maps(out,size=256):
+def detail_maps(out,size=512):
     rng=np.random.default_rng(341)
-    coarse=periodic_noise(rng,size,16)
-    fine=periodic_noise(rng,size,128)
-    grain=rng.random((size,size),dtype=np.float32)
-    height=0.65*coarse+0.25*fine+0.1*grain
-    def normal(h, file, strength):
+    coarse=periodic_noise(rng,size,24);mid=periodic_noise(rng,size,96)
+    fine=periodic_noise(rng,size,256);grain=rng.random((size,size),dtype=np.float32)
+    def normal(h,file,strength):
         dx=(np.roll(h,-1,1)-np.roll(h,1,1))*strength
         dy=(np.roll(h,-1,0)-np.roll(h,1,0))*strength
         n=np.stack([-dx,dy,np.ones_like(h)],axis=-1)
         n/=np.linalg.norm(n,axis=-1,keepdims=True)
         Image.fromarray(np.rint((n+1)*127.5).astype(np.uint8)).save(out/file)
-    normal(height,"terrain-detail-normal.png",2.5)
-    aggregate=(0.55*fine+0.45*grain)
-    gray=57+(aggregate-0.5)*40+(coarse-0.5)*11
-    road=np.stack([gray*1.02,gray,gray*0.96],axis=-1)
+    normal(.45*coarse+.30*mid+.15*fine+.10*grain,"terrain-detail-normal.png",4)
+    aggregate=.17*mid+.40*fine+.43*grain
+    gray=79+(aggregate-.5)*53+(coarse-.5)*13
+    road=np.stack([gray*1.015,gray,gray*.98],axis=-1)
     Image.fromarray(np.clip(road,0,255).astype(np.uint8)).save(out/"road-color.png")
-    normal(aggregate,"road-normal.png",1.25)
+    normal(aggregate,"road-normal.png",1.5)
+    gravel=90+(mid-.5)*48+(fine-.5)*28+(grain-.5)*20
+    Image.fromarray(np.clip(gravel[...,None]*np.array([1.14,1.06,.91]),0,255).astype(np.uint8)).save(out/"verge-color.png")
+    normal(.5*mid+.35*fine+.15*grain,"verge-normal.png",2.3)
+    z,x=np.mgrid[:size,:size]*2*np.pi/size
+    ripple=.5*np.sin(19*x+7*z+1.2*np.sin(5*z))+.3*np.sin(11*x-17*z)+.2*np.cos(29*x+11*z)
+    normal(ripple,"water-normal.png",.55)
+    foliage_texture(out)
+
+def foliage_texture(out,size=512):
+    """Original approximately leaf-shaped RGBA cluster image, not a scan."""
+    from PIL import ImageDraw
+    rng=np.random.default_rng(912)
+    im=Image.new("RGBA",(size,size));draw=ImageDraw.Draw(im)
+    for k in range(1000):
+        a=rng.uniform(0,2*np.pi);r=np.sqrt(rng.random())*size*.46
+        x=size/2+r*np.cos(a);y=size/2+r*np.sin(a)
+        angle=rng.uniform(0,2*np.pi);length=rng.uniform(8,24);wid=length*rng.uniform(.26,.46)
+        dx,dy=np.cos(angle),np.sin(angle);nx,ny=-dy,dx
+        color=np.array([78,107,51])+rng.uniform(-28,30)+rng.uniform(-8,8,3)
+        col=tuple(np.uint8(np.clip(color,0,255)))+(255,)
+        pts=[(x-dx*length/2,y-dy*length/2),(x+nx*wid,y+ny*wid),
+             (x+dx*length*.58,y+dy*length*.58),(x-nx*wid,y-ny*wid)]
+        draw.polygon(pts,fill=col)
+        if k%3==0:draw.line([pts[0],pts[2]],fill=tuple(np.uint8(np.clip(color*1.13,0,255)))+(255,),width=1)
+    im.save(out/"foliage.png")
+
+def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,limit=24000):
+    """Restrict deterministic grass tufts to near-road non-water, non-building pixels."""
+    rng=np.random.default_rng(91243)
+    d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(route,axis=0),axis=1))]
+    if d[-1]<1:return []
+    stations=np.arange(0,d[-1],.72)
+    p=np.column_stack([np.interp(stations,d,route[:,k]) for k in range(2)])
+    tangent=np.gradient(p,axis=0);tangent/=np.maximum(np.linalg.norm(tangent,axis=1,keepdims=True),1e-8)
+    across=np.column_stack([-tangent[:,1],tangent[:,0]])
+    offsets=np.r_[np.arange(road_width/2+1.15,22,.85),-np.arange(road_width/2+1.15,22,.85)]
+    pts=(p[:,None,:]+across[:,None,:]*offsets[None,:,None]).reshape(-1,2)
+    pts+=rng.uniform(-.32,.32,pts.shape);pts=pts[np.all((pts>=0)&(pts<span),axis=1)]
+    ids=np.floor(pts/.55).astype(np.int32);_,ind=np.unique(ids,axis=0,return_index=True);pts=pts[np.sort(ind)]
+    pix=np.minimum(np.floor(pts/span*labels.shape[0]).astype(int),labels.shape[0]-1);cl=labels[pix[:,1],pix[:,0]]
+    mask=np.isin(cl,[CODE[c] for c in ("unknown","grass","heath","scrub","woods","wetland")])
+    pts=pts[mask];cl=cl[mask]
+    geom=LineString(route);distance=shapely.distance(geom,shapely.points(pts))
+    mask=(distance>road_width/2+1.15)&(distance<23)
+    if footprints:
+        blocked=shapely.union_all([p for p,_ in footprints]).buffer(.5)
+        mask&=~shapely.intersects(blocked,shapely.points(pts))
+    pts=pts[mask];cl=cl[mask];distance=distance[mask]
+    if len(pts)>limit:
+        ids=np.argsort(distance*.045+rng.random(len(pts)),kind="stable")[:limit];pts=pts[ids];cl=cl[ids]
+    y=sample_surface(heights,pts[:,0],pts[:,1],step)
+    dx=sample_surface(heights,np.minimum(pts[:,0]+.5,span),pts[:,1],step)-y
+    dz=sample_surface(heights,pts[:,0],np.minimum(pts[:,1]+.5,span),step)-y
+    keep=np.hypot(dx,dz)<.5
+    pts=pts[keep];cl=cl[keep];y=y[keep]
+    h=rng.uniform(.13,.38,len(pts));h*=np.where(np.isin(cl,[CODE["heath"],CODE["scrub"]]),1.4,1)
+    a=rng.uniform(0,2*np.pi,len(pts))
+    return [[round(float(x),3),round(float(v),3),round(float(z),3),round(float(s),3),round(float(r),4),int(i%3)]
+            for i,((x,z),v,s,r) in enumerate(zip(pts,y,h,a))]
 
 def building_meshes(footprints, heights, step, sample_surface):
-    """Batched extruded map footprints, simple flat roofs, all heights proxies."""
+    """Batched building proxies. Rectangular footprints get a simple pitched roof;
+    irregular/hole-bearing polygons retain a flat triangulated roof. No measured roof.
+    """
+    from shapely.ops import split
     buckets={"BuildingsWalls":([],[],[]),"BuildingsRoofs":([],[],[])}
-    def append(name,points,indices):
-        ps,uv,idx=buckets[name]
-        start=len(ps);ps.extend(points);uv.extend([[p[0]/4,p[2]/4] for p in points])
+    def append(name,points,indices,tex=None):
+        ps,uv,idx=buckets[name];start=len(ps)
+        ps.extend(points);uv.extend(tex if tex is not None else [[p[0]/4,p[2]/4] for p in points])
         idx.extend(start+np.asarray(indices).ravel())
     count=0
     for geom,h in footprints:
-        poly=shapely.orient_polygons(geom)
-        ring=np.asarray(poly.exterior.coords)[:-1]
+        poly=shapely.orient_polygons(geom);ring=np.asarray(poly.exterior.coords)[:-1]
         if len(ring)<3:continue
         ground=sample_surface(heights,ring[:,0],ring[:,1],step)
-        bottom=float(np.min(ground))-0.2;top=float(np.max(ground))+h
+        bottom=float(np.min(ground))-.2;top=float(np.max(ground))+h
         if top-bottom>100:continue
-        for tri in shapely.constrained_delaunay_triangles(poly).geoms:
-            xy=np.asarray(tri.exterior.coords)[:3]
-            cross=(xy[1,0]-xy[0,0])*(xy[2,1]-xy[0,1])-(xy[1,1]-xy[0,1])*(xy[2,0]-xy[0,0])
-            if abs(cross)<1e-10:continue
-            if cross>0:xy=xy[[0,2,1]]
-            append("BuildingsRoofs",np.column_stack([xy[:,0],np.full(3,top),xy[:,1]]),[0,1,2])
+        roof_parts=[poly];ridge=None
+        rect=poly.minimum_rotated_rectangle
+        if not poly.interiors and rect.geom_type=="Polygon" and poly.area/rect.area>.88:
+            rc=np.asarray(rect.exterior.coords)[:4];vec=np.roll(rc,-1,axis=0)-rc;lengths=np.linalg.norm(vec,axis=1)
+            short=float(lengths.min());long=float(lengths.max())
+            if short>=2 and long>=3:
+                u=vec[np.argmax(lengths)]/long;v=np.array([-u[1],u[0]]);center=rc.mean(axis=0)
+                ridge=(center,v,short/2,min(2.8,short*.27))
+                cut=LineString([center-u*(long+1),center+u*(long+1)])
+                parts=list(polygon_parts(split(poly,cut)))
+                if len(parts)>=2:roof_parts=parts
+                else:ridge=None
+        def roof_y(points):
+            points=np.asarray(points)
+            if ridge is None:return np.full(len(points),top)
+            center,v,half,rise=ridge
+            return top+rise*np.clip(1-np.abs((points-center)@v)/half,0,1)
+        for part in roof_parts:
+            for tri in shapely.constrained_delaunay_triangles(part).geoms:
+                xy=np.asarray(tri.exterior.coords)[:3]
+                cross=(xy[1,0]-xy[0,0])*(xy[2,1]-xy[0,1])-(xy[1,1]-xy[0,1])*(xy[2,0]-xy[0,0])
+                if abs(cross)<1e-10:continue
+                if cross>0:xy=xy[[0,2,1]]
+                append("BuildingsRoofs",np.column_stack([xy[:,0],roof_y(xy),xy[:,1]]),[0,1,2])
         for r in [poly.exterior,*poly.interiors]:
             for a,b in zip(r.coords[:-1],r.coords[1:]):
-                if np.linalg.norm(np.asarray(a)-b)<1e-5:continue
-                append("BuildingsWalls",[[a[0],bottom,a[1]],[b[0],bottom,b[1]],
-                                         [b[0],top,b[1]],[a[0],top,a[1]]],[0,2,1,0,3,2])
+                a=np.asarray(a);b=np.asarray(b)
+                pairs=[(a,b)]
+                if ridge is not None:
+                    center,v,_,_=ridge;da=float((a-center)@v);db=float((b-center)@v)
+                    if da*db<-1e-10:
+                        mid=a+(b-a)*da/(da-db);pairs=[(a,mid),(mid,b)]
+                for a,b in pairs:
+                    d=float(np.linalg.norm(a-b))
+                    if d<1e-5:continue
+                    ya,yb=roof_y([a,b]);u0=float(np.dot(a,(b-a)/d))/4;u1=u0+d/4
+                    append("BuildingsWalls",[[a[0],bottom,a[1]],[b[0],bottom,b[1]],
+                                            [b[0],yb,b[1]],[a[0],ya,a[1]]],
+                           [0,2,1,0,3,2],[[u0,bottom/4],[u1,bottom/4],[u1,yb/4],[u0,ya/4]])
         count+=1
-    colors={"BuildingsWalls":[0.40,0.38,0.32,1],"BuildingsRoofs":[0.115,0.13,0.14,1]}
+    colors={"BuildingsWalls":[.40,.38,.32,1],"BuildingsRoofs":[.115,.13,.14,1]}
     meshes=[(name,(np.asarray(p),np.asarray(uv),np.asarray(idx)),colors[name])
             for name,(p,uv,idx) in buckets.items() if p]
     return meshes,count
@@ -234,24 +328,28 @@ def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,
              round(float(s),3),round(float(a),4),int(i%3)]
             for i,((x,z),h,s,a) in enumerate(zip(points,y,heights_proxy,rot))]
 
-def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_surface,options=None,size=2048):
+def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_surface,options=None,size=2048,synthetic=False):
     options=options if options is not None else extract_bbox(crs,[west,north-span,west+span,north],True)
     merged,footprints,stats=collect(options,crs,west,north,span)
     labels=paint_map(merged,span,size)
-    save_material_maps(labels,out);detail_maps(out)
+    save_material_maps(labels,out,span);detail_maps(out)
     meshes,count=building_meshes(footprints,heights,step,sample_surface)
     trees=woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints)
+    ground=ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints)
+    from world_builder.water import lake_planes
+    water,levels=lake_planes(merged.get("water"),heights,step,route,road_width,synthetic)
+    meshes.extend(water)
     # Build enough artefact provenance for later engine comparisons.
-    files=["terrain-color.jpg","terrain-roughness.png","landcover-class.png","terrain-detail-normal.png","road-color.png","road-normal.png"]
+    files=["terrain-color.jpg","terrain-roughness.png","landcover-class.png","terrain-detail-normal.png","road-color.png","road-normal.png","verge-color.png","verge-normal.png","water-normal.png","foliage.png"]
     hist=np.bincount(labels.ravel(),minlength=len(CLASSES))
     context={"source":"baked OpenMapTiles / OpenStreetMap","tiles":options["tileSources"],
              "class_ids":CODE,"map_size":size,"class_pixels":{c:int(hist[i]) for c,i in CODE.items()},
              "mapped_fraction":float(1-hist[0]/labels.size),
-             "feature_counts":stats,"building_proxies":count,"tree_proxies":len(trees),"trees":trees,
+             "feature_counts":stats,"building_proxies":count,"tree_proxies":len(trees),"trees":trees,"ground_cover":ground,"ground_cover_proxies":len(ground),"lake_levels":levels,
              "texture_sha256":{f:hashlib.sha256((out/f).read_bytes()).hexdigest() for f in files},
              "limitations":["Mapped horizontal footprint/class only. Unknown cover is generic visual base, not mapped grass.",
-                            "Water is draped material, stream centreline buffer has assumed 1.5 m width; no water-level or hydraulic model.",
-                            "Buildings are flat-roof extrusions using generalized render_height with 5 m fallback; heights not surveyed.",
+                            "Lake planes conditional on flat DTM interior QA; otherwise mapped draped material. Stream width assumed 1.5 m. No surveyed water level or hydraulic model.",
+                            "Buildings have simple pitched/flat roof proxies and generalized render_height with 5 m fallback; heights and roof style not surveyed.",
                             "Woodland trees are deterministic visual proxies inside mapped wood; placement, height and species not measured.",
-                            "Textures are original procedural material approximations, not aerial photography or scanned PBR assets."]}
+                            "Original procedural textures and verge/foliage artwork, not scanned PBR assets or aerial photography."]}
     return context,meshes

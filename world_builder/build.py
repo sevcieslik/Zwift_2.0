@@ -92,7 +92,7 @@ def terrain_mesh(grid, step):
 
 
 ROAD_CLEARANCE_M = 0.06
-BUILDER_VERSION = "R03a"
+BUILDER_VERSION = "R04a"
 
 
 def smooth_route(route, max_shift=2.0, passes=4):
@@ -228,6 +228,10 @@ def write_glb(path, meshes):
         f.write(struct.pack("<I4s", len(blob), b"BIN\0")); f.write(blob)
 
 
+def synthetic_grid(x,z):
+    return (150+20*np.sin(x/320)+12*np.cos(z/210)+15*np.sin((x+z)/410)).astype(np.float32)
+
+
 def build(args):
     # Invalidate stale outputs before validation or remote acquisition.
     out = Path(args.out)
@@ -256,7 +260,7 @@ def build(args):
     source = args.dem or DEFAULT_DEM
     if args.synthetic:
         z, x = np.mgrid[:size, :size]*step
-        h = (150 + 20*np.sin(x/320) + 12*np.cos(z/210) + 15*np.sin((x+z)/410)).astype(np.float32)
+        h = synthetic_grid(x,z)
         source = "SYNTHETIC TEST ONLY"
     else:
         h = read_grid(source, crs, west, north, step, size)[0]
@@ -280,8 +284,18 @@ def build(args):
     if getattr(args,"osm_context",False):
         from world_builder.context import build_context
         context, context_meshes=build_context(crs,west,north,span,local,args.road_width,
-                                              heights,step,out,sample_surface)
+                                              heights,step,out,sample_surface,synthetic=args.synthetic)
         meshes.extend(context_meshes)
+        verge=road_mesh(local,heights,step,args.road_width+1.5)
+        verge[0][:,1]-=.03
+        meshes.append(("RoadVerge",verge,[.36,.33,.27,1]))
+    context_triangles=int(sum(len(m[1][2])//3 for m in meshes[2:]))
+    viewshed=[]
+    if getattr(args,"viewshed",0):
+        from world_builder.viewshed import build_viewshed
+        rings,viewshed=build_viewshed(heights,step,base,west,north,crs,source,args.synthetic,out,args.viewshed,
+                                      read_grid,synthetic_grid,bool(context))
+        meshes.extend(rings)
     write_glb(out/"world.glb",meshes)
     path_y = sample_surface(heights, local[:, 0], local[:, 1], step)+ROAD_CLEARANCE_M
     # Centreline height is sampled from the terrain; road grading is a future stage.
@@ -295,7 +309,7 @@ def build(args):
                     axes="X=east,Y=up,Z=south; metres", grid=dict(size=size, spacing_m=step, extent_m=span),
                     section=dict(start_m=args.start, length_m=args.length, route_length_m=total, road_width_m=args.road_width),
                     route=dict(distance_m=distances.tolist(), xyz=route_xyz.tolist(), raw_xyz=raw_xyz.tolist()),
-                    alignment=alignment, context=context,
+                    alignment=alignment, context=context, viewshed=viewshed,
                     files=dict(mesh="world.glb", orthophoto=texture,
                                context_textures=list(context["texture_sha256"]) if context else []),
                     qa=dict(dtm_min_m=base, dtm_max_m=float(h.max()), missing_vertices=0,
@@ -304,7 +318,11 @@ def build(args):
                             alignment_mode="osm_candidate" if alignment else "smoothed_gpx",
                             max_map_shift_m=alignment["max_applied_shift_m"] if alignment else 0.0,
                             grade_holds=alignment["grade_holds"] if alignment else 0,
-                            context_triangles=int(sum(len(m[1][2])//3 for m in meshes[2:])),
+                            context_triangles=context_triangles,
+                            viewshed_triangles=sum(x["triangles"] for x in viewshed),
+                            viewshed_extent_m=viewshed[-1]["extent_m"] if viewshed else span,
+                            ground_cover_proxies=context["ground_cover_proxies"] if context else 0,
+                            lake_candidates=sum(x["status"]=="CANDIDATE" for x in context["lake_levels"]) if context else 0,
                             building_proxies=context["building_proxies"] if context else 0,
                             tree_proxies=context["tree_proxies"] if context else 0,
                             mapped_fraction=context["mapped_fraction"] if context else 0,
@@ -337,6 +355,7 @@ def main():
                    help="Use baked OSM road candidates (requires npm ci); retain unmatched stations and report bridge/tunnel grade holds.")
     p.add_argument("--osm-context", action="store_true",
                    help="Use local baked OSM mapped context, proxy trees/buildings and procedural material textures.")
+    p.add_argument("--viewshed", type=int, choices=[0,1,2], default=0, help="Additional stitched DTM rings; requires complete real DTM ring coverage.")
     p.add_argument("--orthophoto", help="Optional georeferenced RGB GeoTIFF; licensed by the operator.")
     args = p.parse_args()
     try:

@@ -16,7 +16,7 @@ const supported=new Set(['motorway','trunk','primary','secondary','tertiary','mi
   'unclassified','residential','living_street','service','road','track','path','cycleway','bridleway',
   'motorway_link','trunk_link','primary_link','secondary_link','tertiary_link']);
 function main(){
-  const {bbox,includeContext=false}=JSON.parse(fs.readFileSync(0,'utf8'));
+  const {bbox,includeContext=false,allowMissing=false}=JSON.parse(fs.readFileSync(0,'utf8'));
   if(!Array.isArray(bbox)||bbox.length!==4||!bbox.every(Number.isFinite))
     throw Error('Expected WGS84 bbox [west,south,east,north]');
   const [w,s,e,no]=bbox;
@@ -24,10 +24,12 @@ function main(){
     throw Error('Unsupported or invalid bbox');
   const x0=tileX(w),x1=tileX(e),y0=tileY(no),y1=tileY(s);
   if((x1-x0+1)*(y1-y0+1)>100)throw Error('Pilot adapter limit: 100 tiles');
-  const sources=[],roads=[],context=[];
+  const sources=[],roads=[],context=[],missingTiles=[];
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
     const ref='data/vt/'+z+'/'+x+'/'+y+'.pbf';
-    const bytes=fs.readFileSync(path.join(root,ref));
+    let bytes;
+    try{bytes=fs.readFileSync(path.join(root,ref));}
+    catch(e){if(allowMissing && e.code==="ENOENT"){missingTiles.push(ref);continue;}throw e;}
     sources.push({ref,sha256:createHash('sha256').update(bytes).digest('hex')});
     if(!bytes.length)continue;
     const t=new VectorTile(new PbfReader(bytes));
@@ -61,6 +63,6 @@ function main(){
       }
     }
   }
-  process.stdout.write(JSON.stringify({schema:'svift.osm-road-candidates/0.1',tileSources:sources,roads,...(includeContext?{context}: {})}));
+  process.stdout.write(JSON.stringify({schema:'svift.osm-road-candidates/0.1',tileSources:sources,missingTiles,roads,...(includeContext?{context}: {})}));
 }
 try{main()}catch(e){console.error('OSM export failed:',e.message);process.exitCode=1;}
