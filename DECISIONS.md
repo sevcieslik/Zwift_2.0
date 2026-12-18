@@ -1,0 +1,15 @@
+# Decision ledger
+
+Append decisions; do not silently rewrite accepted choices. Status: AGREED (owner direction), IMPLEMENTED (engineering choice, not owner approval), PROPOSED, SUPERSEDED, HOLD. Link evidence and affected tests when available.
+
+| ID / date | Decision | Status | Rationale / evidence / implementation |
+|---|---|---|---|
+| D-001 / 2026-12-18 | Prioritize credible naturalistic surroundings and later rider quality; not a stylized low-poly look. | AGREED | Owner's direction; visual review gate VIS-01. |
+| D-002 / 2026-12-18 | Isolate the visual experiments on visual-engine-v2; preserve original game and main. | IMPLEMENTED | R01 branched from 5fc1048; portable scene/Lab separate from game. |
+| D-003 / 2026-12-18 | Compare Three.js WebGL/WebGPU and investigate browser feasibility of Unreal with the same GIS interchange; do not select Unreal in advance. | AGREED direction; selection HOLD | R01/R02a GLB, manifest and camera; Unreal import/package not implemented. |
+| D-004 / 2026-12-18 | Start with 1 km of Snowdonia and a common DTM/route benchmark; expand only after evidence. | IMPLEMENTED | R01 real build; focus quality before scaling. Width 4.6 m is an assumption; not survey truth. |
+| D-005 / 2026-12-18 | Keep WebGL as reference while investigating parity in WebGPU; no renderer superiority claim from refresh-capped results. | IMPLEMENTED | R01 owner benchmarks; R02a unified module import, Node light regression and synthetic browser check. |
+| D-006 / 2026-12-18 | R02a: smooth GPS by <=2 m, exact TIN-facet road overlay +0.06 m, preserve original chainage; defer authoritative map snap and grading. | IMPLEMENTED | 1177dbe; bounded smoothing and exact drape regression tests. Real-data user retest pending. |
+| D-007 / 2026-12-18 | Apply persistent project governance and proactive checkpoints/handovers, independent of the AI tool. | AGREED | Owner asked for same delivery discipline; this repo uses its own v0.1 working agreement, no organization-specific rules/data. |
+| D-008 / 2026-12-18 | 1080p/60 FPS aim and 30 FPS minimum candidate target; browser-first/no mandatory installation preference. | PROPOSED | Confirm quality settings, target hardware and measurement criteria before release. |
+| D-009 / 2026-12-18 | Reuse existing OSM parsing/snapping/tiles and other suitable components before writing replacements. | PROPOSED for R02b | Existing README and code audit identify lib/osm.js, lib/vectortiles.js, data/vt, routes road caches and terrain adapters. Inspect actual inputs and evaluate fit; no new dependency/asset approved yet. |

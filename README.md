@@ -1,5 +1,7 @@
 # 🚴 GPX Ride
 
+> Eksperymentalny rozwój SVIFT Visual Engine V2 odbywa się na oddzielnej gałęzi. Stan projektu i instrukcje kontynuacji: [START_HERE.md](START_HERE.md). Opis gry poniżej dotyczy istniejącej wersji.
+
 Jazda po własnej trasie GPX w 3D, trochę jak w Zwifcie, razem ze znajomymi z klubu i z rozmową głosową.
 
 - **Świat 3D** zbudowany z pliku GPX: droga, teren, drzewa, profil wysokości, minimapa
