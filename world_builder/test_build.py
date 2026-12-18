@@ -9,7 +9,7 @@ import numpy as np
 import rasterio
 from rasterio.transform import from_origin
 from pyproj import Transformer
-from world_builder.build import build, sample_surface, terrain_mesh, road_mesh, read_grid
+from world_builder.build import build, sample_surface, terrain_mesh, road_mesh, read_grid, smooth_route, ROAD_CLEARANCE_M
 
 
 class BuilderTests(unittest.TestCase):
@@ -24,6 +24,33 @@ class BuilderTests(unittest.TestCase):
             v=p[np.asarray(idx).reshape(-1,3)]
             n=np.cross(v[:,1]-v[:,0],v[:,2]-v[:,0])
             self.assertTrue((n[:,1]>0).all())
+
+    def test_road_conforms_to_tin_between_vertices(self):
+        # Alternate peaks and troughs force the road to cross TIN edges.
+        h=np.array([[0,5,0,5],[5,0,5,0],[0,5,0,5],[5,0,5,0]],dtype=float)
+        p, _, idx=road_mesh(np.array([[0.25,0.25],[1.5,2.5],[2.75,0.75]]),h,1,0.4)
+        v=p.astype(np.float32)[idx.reshape(-1,3)].astype(float)
+        n=np.cross(v[:,1]-v[:,0],v[:,2]-v[:,0])
+        self.assertTrue((n[:,1]>0).all())
+        for weights in ([1/3,1/3,1/3],[0.1,0.3,0.6],[0.4,0.6,0]):
+            points=np.einsum('ijk,j->ik',v,weights)
+            delta=points[:,1]-sample_surface(h,points[:,0],points[:,2],1)
+            np.testing.assert_allclose(delta,ROAD_CLEARANCE_M,atol=2e-5)
+
+    def test_route_smoothing_bounded(self):
+        route=np.array([[0.,0.],[0.5,3],[4,0],[6,0],[8,0]])
+        new=smooth_route(route)
+        np.testing.assert_array_equal(new[[0,-1]],route[[0,-1]])
+        self.assertLessEqual(np.linalg.norm(new-route,axis=1).max(),2+1e-10)
+        self.assertLess(np.linalg.norm(new[1]-new[0]),np.linalg.norm(route[1]-route[0]))
+
+    def test_stale_manifest_invalidated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)
+            (out/"manifest.json").write_text("{}")
+            with self.assertRaises(ValueError):
+                build(argparse.Namespace(out=out,crs="EPSG:4326"))
+            self.assertFalse((out/"manifest.json").exists())
 
     def test_real_raster_sampling_and_nodata(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -49,6 +76,7 @@ class BuilderTests(unittest.TestCase):
             m=build(argparse.Namespace(gpx=path,out=out,crs="EPSG:27700",start=0,length=1000,
                     spacing=2,buffer=350,road_width=4.6,dem=None,synthetic=True,orthophoto=None))
             self.assertEqual(m["data_mode"],"synthetic")
+            self.assertEqual(m["builder_version"],"R02a")
             self.assertEqual(m["route"]["distance_m"][-1],1000)
             self.assertEqual(m["qa"]["missing_vertices"],0)
             data=(out/"world.glb").read_bytes()
@@ -63,3 +91,4 @@ class BuilderTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+

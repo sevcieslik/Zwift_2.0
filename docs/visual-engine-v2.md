@@ -1,8 +1,8 @@
-# SVIFT Visual Engine V2 — checkpoint R01
+# SVIFT Visual Engine V2 — checkpoint R02a
 
 Goal: naturalistic real-world cycling environment, not stylised low-poly. Keep the existing game and its Bluetooth, physics and multiplayer untouched while comparing renderers.
 
-## Run the initial geometry benchmark (Windows PowerShell)
+## Run the geometry benchmark (Windows PowerShell)
 
 From the repository root on branch visual-engine-v2:
 
@@ -11,6 +11,7 @@ From the repository root on branch visual-engine-v2:
     .\.venv\Scripts\python.exe -m unittest world_builder.test_build
     .\.venv\Scripts\python.exe -m world_builder.build
     npm ci
+    node scripts/test-visual-lab.mjs
     npm start
 
 Open http://localhost:3000/visual-lab/ in Chrome or Edge. WebGL is the baseline. Add ?renderer=webgpu to test the existing Three.js r170 WebGPU implementation. Run the 30-second benchmark and save the downloaded JSON. Keep the browser visible and viewport at the same 1920x1080 size for each run. The benchmark advances along the route by wall-clock time, independent of FPS. Do not compare runs if the backend failed to initialise or the geometry/data differ.
@@ -32,15 +33,39 @@ Generated under public/visual-lab/world (ignored by Git):
 - world.glb: terrain and road meshes, smooth normals, UVs, metres, glTF Y-up; neutral materials.
 - orthophoto.png: optional georeferenced RGB resampled onto the terrain grid. Browser applies it; Unreal material must be connected separately. Obtain appropriate rights before distributing any imagery.
 
-Unreal 5.9: import world.glb into a new C++ benchmark project via glTF/Interchange. Verify centimetre conversion and axes against known points in the manifest, and attach the optional ortho to the terrain material. Camera uses route.xyz and distance_m from manifest, 1.65 m eye height, 30 km/h. A UE import/camera integration and actual packaged Wasm build are **not delivered** in R01. Follow Epic's experimental web platform documentation:
+Unreal 5.9: import world.glb into a new C++ benchmark project via glTF/Interchange. Verify centimetre conversion and axes against known points in the manifest, and attach the optional ortho to the terrain material. Camera uses route.xyz and distance_m from manifest, 1.65 m eye height, 30 km/h. A UE import/camera integration and actual packaged Wasm build are **not delivered** in R02a. Follow Epic's experimental web platform documentation:
 https://dev.epicgames.com/documentation/unreal-engine/packaging-your-project-for-webassembly
 
 Web platform uses mobile deferred/forward rendering, not full desktop deferred. Verify actual supported features rather than assuming Nanite/Lumen parity. Cross-origin isolation and hosting configuration will be needed for packaged UE. Keep the existing game hosting unchanged until the independent benchmark works.
 
 ## Known limitations / acceptance gates
 
-R01 is a geometry and interchange baseline, NOT the photorealistic target. GPX horizontal alignment is unsnapped; road edges follow the DTM and may intersect it on rough ground. No water, land cover, OSM objects, PBR terrain layers, foliage, avatar or advanced lighting. Optional ortho is deliberately only a coarse reference. No quality claim without a real-data screenshot. Benchmark JSON measures client frame intervals and initial load, not GPU time. Compare on identical hardware, viewport, route, camera and data; collect multiple warmed runs.
+R01 and R02a are geometry and interchange baselines, NOT the photorealistic target. R02a lightly smooths the horizontal GPX (max 2 m) and clips a buffered road footprint to the exact terrain facets, with 0.06 m vertical clearance. No OSM snap or engineered grading yet. No water, land cover, OSM objects, PBR terrain layers, foliage, avatar or advanced lighting. Optional ortho is deliberately only a coarse reference. No quality claim without a real-data screenshot. Benchmark JSON measures client frame intervals and initial load, not GPU time. Compare on identical hardware, viewport, route, camera and data; collect multiple warmed runs.
 
-Next: R02 snap the route to real road data, generate graded road corridor with junction/bridge exceptions; R03 OSM water, land cover and buildings plus DSM-derived vegetation where valid; R04 licensed PBR assets, vegetation instancing, LOD and calibrated sky; R05 Unreal importer and same camera benchmark; R06 visual comparison and renderer selection. Prioritise road-level appearance and natural lighting over extra game features.
+Next: R02b snap the route to real road data, generate graded road corridor with junction/bridge exceptions; R03 OSM water, land cover and buildings plus DSM-derived vegetation where valid; R04 licensed PBR assets, vegetation instancing, LOD and calibrated sky; R05 Unreal importer and same camera benchmark; R06 visual comparison and renderer selection. Prioritise road-level appearance and natural lighting over extra game features.
 
 Do not merge into main until visual and performance targets have been demonstrated. 30 FPS minimum and 60 FPS target at 1080p are proposed acceptance targets, not measured results.
+
+
+## R01 user benchmark — 2026-12-18
+
+GTX 1070 Ti, 59/60 Hz monitor, 1920 x 1049 drawing buffer, real Welsh DTM. User reported all four Python tests passed, DTM range 140.91–530.31 m, no missing vertices, 508,032 terrain and 1,000 road triangles.
+
+| Metric | WebGL | WebGPU |
+| --- | ---: | ---: |
+| Mean FPS | 59.979 | 59.968 |
+| P95 frame interval (ms) | 16.8 | 16.8 |
+| Frames | 1800 | 1800 |
+| Initial asset load (ms) | 905 | 362 |
+
+WebGL screenshot showed an interrupted/jagged GPX road and untextured green terrain. WebGPU screenshot was much darker, almost black. These runs do not establish visual parity or GPU headroom (refresh cap), and the single load times can be influenced by caching.
+
+## R02a — render parity and road continuity
+
+- Root cause of dark WebGPU: Three r170's independent bundles define different light constructors; WebGPU's node library looks up light classes by constructor identity. Select the import map before any modules load so GLTFLoader, scene, lights, materials and renderer share one Three instance. Offline regression script checks actual r170 class registration; no fallback accepted.
+- Use a merged, rounded GPX buffer, lightly smoothed (up to 2 m). Intersect it with the terrain TIN facets, triangulate the clipped polygons, and add 6 cm vertical offset. Exact overlay follows the existing terrain, including slopes; road grading, bridge decks, horizontal alignment and width validation are separate work. Original GPX chainage remains the camera's progress convention; smoothed path length can differ.
+- Builder invalidates the manifest at startup; failed data acquisition must not leave a seemingly valid stale manifest. R02a Lab refuses an R01 world.
+- Added stress links with 2x linear drawing resolution (= 4x pixels), while keeping the camera and viewport fixed. Use both backends at the same scale and viewport; this is extra pixel load, not an uncapped GPU microbenchmark. Use ordinary 1x for visual comparison. Benchmark records world QA and version, viewport and actual render size, and cancels on resizing or tab hiding.
+- Update Windows: stop npm with Ctrl+C, git pull, reinstall requirements (new: Shapely), rebuild the real world, npm start and hard-refresh. Report paired screenshots at the same chainage.
+
+Local validation: seven Python tests passed; Node module identity and loader export regression passed; both backends rendered the synthetic scene at chainage 38 m in a headless Chromium software-rendering test. Terrain and road colors now match closely (sky tone still differs). This is a visual smoke test, not GPU performance evidence. Access to the live Welsh DTM failed in the hosted environment due to TLS certificate validation; rerun the real-data benchmark on the user's Windows machine. No Unreal comparison yet.

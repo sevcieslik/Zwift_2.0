@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+import shapely
+from shapely.geometry import LineString
 from rasterio.transform import Affine
 from rasterio.vrt import WarpedVRT
 from rasterio.enums import Resampling
@@ -89,22 +91,91 @@ def terrain_mesh(grid, step):
     return p, uv, idx
 
 
+ROAD_CLEARANCE_M = 0.06
+BUILDER_VERSION = "R02a"
+
+
+def smooth_route(route, max_shift=2.0, passes=4):
+    """Suppress short GPS zigzags without claiming alignment to a mapped road."""
+    original = np.asarray(route, dtype=float)
+    adjusted = original.copy()
+    for _ in range(passes):
+        adjusted[1:-1] = (adjusted[:-2] + 2*adjusted[1:-1] + adjusted[2:])/4
+        delta = adjusted-original
+        length = np.linalg.norm(delta, axis=1, keepdims=True)
+        adjusted = original + delta*np.minimum(1., max_shift/np.maximum(length, 1e-12))
+    return adjusted
+
+
 def road_mesh(route, grid, step, width):
-    # route is local x east, z south. Use a short tangent baseline.
-    delta = np.gradient(route, axis=0)
-    norm = np.linalg.norm(delta, axis=1)
-    if (norm < 1e-6).any():
-        raise ValueError("Degenerate GPX tangent; clean the route.")
-    # A left/right pair in travel direction.
-    left = np.column_stack([delta[:, 1], -delta[:, 0]]) / norm[:, None] * width / 2
-    sides = np.stack([route+left, route-left], axis=1).reshape(-1, 2)
-    y = sample_surface(grid, sides[:, 0], sides[:, 1], step) + 0.15
-    p = np.column_stack([sides[:, 0], y, sides[:, 1]])
-    chain = np.r_[0, np.cumsum(np.linalg.norm(np.diff(route, axis=0), axis=1))]
-    uv = np.column_stack([np.tile([0., 1.], len(route)), np.repeat(chain/8, 2)])
-    a = np.arange(len(route)-1)*2
-    idx = np.column_stack([a, a+1, a+2, a+1, a+3, a+2]).ravel()
-    return p, uv, idx
+    """Intersect a buffered centreline with each underlying TIN facet.
+
+    Unlike a strip with sampled edge heights, each road triangle lies on exactly
+    one terrain triangle, with a small vertical clearance. This is a draped
+    surface, NOT surveyed or engineered road grading.
+    """
+    footprint = LineString(route).buffer(width/2, cap_style="flat", join_style="round",
+                                        quad_segs=8)
+    if footprint.is_empty or not footprint.is_valid:
+        raise ValueError("Invalid road footprint.")
+    x0, z0, x1, z1 = footprint.bounds
+    last = grid.shape[0]-1
+    if min(x0, z0) < -1e-7 or max(x1, z1) > last*step + 1e-7:
+        raise ValueError("Road outside terrain bounds.")
+    # Enumerate cells in each segment's expanded bounding box. The union avoids
+    # a giant rectangular search area on diagonal or winding routes.
+    cells = set()
+    for a, b in zip(route[:-1], route[1:]):
+        lo = np.maximum(0, np.floor((np.minimum(a,b)-width/2)/step).astype(int))
+        hi = np.minimum(last-1, np.floor((np.maximum(a,b)+width/2)/step).astype(int))
+        cells.update((x,z) for z in range(lo[1],hi[1]+1) for x in range(lo[0],hi[0]+1))
+    if not cells:
+        raise ValueError("No terrain cells intersect the road.")
+    cell = np.array(sorted(cells), dtype=float)*step
+    a = cell
+    b = cell + [step,0]
+    c = cell + [0,step]
+    d = cell + [step,step]
+    # The diagonal and vertex order match terrain_mesh.
+    triangles = np.concatenate([np.stack([a,c,b],axis=1),np.stack([b,c,d],axis=1)])
+    terrain_facets = shapely.polygons(triangles)
+    shapely.prepare(footprint)
+    hits = shapely.intersects(footprint,terrain_facets)
+    intersections = shapely.intersection(footprint,terrain_facets[hits])
+    def polygon_parts(geom):
+        if geom.geom_type == "Polygon":
+            if geom.area > 1e-10:
+                yield geom
+        elif geom.geom_type in ("MultiPolygon", "GeometryCollection"):
+            for part in geom.geoms:
+                yield from polygon_parts(part)
+    pieces = [p for geom in intersections for p in polygon_parts(geom)]
+    if not pieces:
+        raise ValueError("Road has no intersection area with terrain.")
+    # Constrained triangulation respects clipped boundaries, concavity and holes.
+    result = shapely.constrained_delaunay_triangles(pieces)
+    faces = np.array([np.asarray(t.exterior.coords)[:3] for g in result for t in g.geoms])
+    if not faces.size:
+        raise ValueError("No triangles in road mesh.")
+    # Stitch shared XY nodes using the precision actually stored in GLB.
+    coords, indices = np.unique(faces.reshape(-1,2).astype(np.float32),axis=0,return_inverse=True)
+    coords = coords.astype(float)
+    idx = indices.reshape(-1,3)
+    v = coords[idx]
+    cross = ((v[:,1,0]-v[:,0,0])*(v[:,2,1]-v[:,0,1]) -
+             (v[:,1,1]-v[:,0,1])*(v[:,2,0]-v[:,0,0]))
+    keep = np.abs(cross)>1e-10
+    clockwise_flip = cross[keep]>0
+    idx = idx[keep]
+    idx[clockwise_flip] = idx[clockwise_flip][:,[0,2,1]]
+    if not len(idx):
+        raise ValueError("Road only contains degenerate triangles.")
+    # Compact to referenced vertices only.
+    used, inv = np.unique(idx.ravel(),return_inverse=True)
+    coords = coords[used]
+    y = sample_surface(grid,coords[:,0],coords[:,1],step)+ROAD_CLEARANCE_M
+    p = np.column_stack([coords[:,0],y,coords[:,1]])
+    return p, coords/8, inv.ravel()
 
 
 def write_glb(path, meshes):
@@ -144,7 +215,7 @@ def write_glb(path, meshes):
         objects.append(dict(name=name, primitives=[dict(attributes=attrs, indices=indices,
                             material=len(materials)-1)]))
         nodes.append(dict(name=name, mesh=len(objects)-1))
-    doc = dict(asset=dict(version="2.0", generator="SVIFT World Builder 0.1"),
+    doc = dict(asset=dict(version="2.0", generator="SVIFT World Builder "+BUILDER_VERSION),
                scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes,
                meshes=objects, materials=materials, buffers=[dict(byteLength=len(blob))],
                bufferViews=views, accessors=accessors)
@@ -158,6 +229,10 @@ def write_glb(path, meshes):
 
 
 def build(args):
+    # Invalidate stale outputs before validation or remote acquisition.
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out/"manifest.json").unlink(missing_ok=True)
     crs = CRS.from_user_input(args.crs)
     if not crs.is_projected or any(abs(a.unit_conversion_factor-1) > 1e-8 for a in crs.axis_info[:2]):
         raise ValueError("Choose a projected CRS with metre units.")
@@ -170,7 +245,8 @@ def build(args):
     span = step*(size-1)
     centre = (route.max(axis=0) + route.min(axis=0))/2
     west, north = float(centre[0]-span/2), float(centre[1]+span/2)
-    local = np.column_stack([route[:, 0]-west, north-route[:, 1]])
+    raw_local = np.column_stack([route[:, 0]-west, north-route[:, 1]])
+    local = smooth_route(raw_local)
     source = args.dem or DEFAULT_DEM
     if args.synthetic:
         z, x = np.mgrid[:size, :size]*step
@@ -185,9 +261,6 @@ def build(args):
     terrain = terrain_mesh(heights, step)
     road = road_mesh(local, heights, step, args.road_width)
     # Write manifest last; a failed input cannot silently become a successful real-data build.
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    (out/"manifest.json").unlink(missing_ok=True)
     texture = None
     if args.orthophoto:
         rgb = read_grid(args.orthophoto, crs, west, north, step, size, (1, 2, 3))
@@ -197,10 +270,10 @@ def build(args):
         Image.fromarray(np.rint(rgb).astype(np.uint8).transpose(1, 2, 0)).save(out/texture)
     write_glb(out/"world.glb", [("Terrain", terrain, [0.23, 0.31, 0.15, 1]),
                                ("Road", road, [0.12, 0.12, 0.12, 1])])
-    path_y = sample_surface(heights, local[:, 0], local[:, 1], step)+0.15
+    path_y = sample_surface(heights, local[:, 0], local[:, 1], step)+ROAD_CLEARANCE_M
     # Centreline height is sampled from the terrain; road grading is a future stage.
     route_xyz = np.column_stack([local[:, 0], path_y, local[:, 1]])
-    manifest = dict(schema="svift.world/0.1", data_mode="synthetic" if args.synthetic else "real_dtm",
+    manifest = dict(schema="svift.world/0.1", builder_version=BUILDER_VERSION, data_mode="synthetic" if args.synthetic else "real_dtm",
                     source=dict(gpx=Path(args.gpx).name, gpx_sha256=hashlib.sha256(Path(args.gpx).read_bytes()).hexdigest(),
                                 dem=source, orthophoto=str(args.orthophoto) if args.orthophoto else None),
                     crs=crs.to_string(), origin=dict(easting=west, northing=north, elevation=base),
@@ -209,8 +282,10 @@ def build(args):
                     route=dict(distance_m=distances.tolist(), xyz=route_xyz.tolist()),
                     files=dict(mesh="world.glb", orthophoto=texture),
                     qa=dict(dtm_min_m=base, dtm_max_m=float(h.max()), missing_vertices=0,
-                            terrain_triangles=int(len(terrain[2])//3), road_triangles=int(len(road[2])//3)),
-                    limitations=["Raw GPX horizontal alignment, not OSM-snapped.",
+                            terrain_triangles=int(len(terrain[2])//3), road_triangles=int(len(road[2])//3),
+                            max_route_smoothing_m=float(np.linalg.norm(local-raw_local,axis=1).max()),
+                            road_surface_clearance_m=ROAD_CLEARANCE_M),
+                    limitations=["Lightly smoothed GPX horizontal alignment (max 2 m), not OSM-snapped.",
                                  "Road draped on DTM; no bridge, tunnel, camber or engineered road grading.",
                                  "No vegetation, land-cover or buildings yet.",
                                  "Vertical datum inherited from DTM; verify before combining datasets."])
@@ -237,9 +312,10 @@ def main():
     try:
         build(args)
     except Exception:
-        print('BUILD FAILED. An existing manifest may belong to an earlier successful build; do not benchmark it as new data.')
+        print('BUILD FAILED. Manifest invalidated; rebuild before benchmarking.')
         raise
 
 
 if __name__ == "__main__":
     main()
+

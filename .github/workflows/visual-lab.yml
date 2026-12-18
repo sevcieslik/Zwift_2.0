@@ -21,3 +21,6 @@ jobs:
       - run: python -m unittest -v world_builder.test_build
       - run: python -m world_builder.build --synthetic
       - run: node --input-type=module --check < public/visual-lab/lab.js
+      - run: npm ci
+      - run: node scripts/test-visual-lab.mjs
+

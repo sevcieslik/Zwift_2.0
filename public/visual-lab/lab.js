@@ -2,26 +2,34 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = id => document.getElementById(id);
-const mode = new URLSearchParams(location.search).get('renderer') === 'webgpu' ? 'webgpu' : 'webgl';
+const params = new URLSearchParams(location.search);
+const mode = params.get('renderer') === 'webgpu' ? 'webgpu' : 'webgl';
+const scale = params.get('scale') === '2' ? 2 : 1;
+const buildVersion = 'R02a';
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10000);
 let renderer, manifest, running = true, distance = 0, last = 0, fps = 0, frames = [];
 let benchmark = null, startLoad = performance.now(), loadMs = null;
 const speed = 30 / 3.6;
 const result = (label, values) => {
-  const data = { renderer: label, dataMode: manifest.data_mode, route: manifest.source.gpx,
-    section: manifest.section, viewport: [renderer.domElement.width, renderer.domElement.height],
+  const data = { renderer: label, labVersion: buildVersion, worldVersion: manifest.builder_version,
+    renderScale: scale, threeRevision: THREE.REVISION, dataMode: manifest.data_mode, route: manifest.source.gpx,
+    section: manifest.section, viewport: [window.innerWidth, window.innerHeight],
+    renderSize: [renderer.domElement.width, renderer.domElement.height],
+    worldQA: manifest.qa,
     speed_kmh: 30, assetLoadMs: Math.round(loadMs), sampleSeconds: values.reduce((a,b)=>a+b,0)/1000,
     frames: values.length, fps: 1000*values.length/values.reduce((a,b)=>a+b,0),
     p95FrameMs: [...values].sort((a,b)=>a-b)[Math.ceil(values.length*0.95)-1] };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-  a.download = 'svift-benchmark-'+mode+'.json'; a.click();
+  a.download = 'svift-benchmark-'+mode+'-'+scale+'x.json'; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 function resize(){
   const w=window.innerWidth,h=window.innerHeight;
+  if(benchmark){benchmark=null;frames=[];setBenchControls(false);$('msg').textContent+=' | benchmark cancelled (viewport resized)';}
   renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+  $('resolution').textContent=renderer.domElement.width+' × '+renderer.domElement.height+' render resolution ('+scale+'×)';
 }
 function sample(s){
   const d=manifest.route.distance_m,p=manifest.route.xyz;
@@ -54,12 +62,11 @@ function setBenchControls(active){for(const id of ['bench','play','reset','seek'
 async function init(){
   if(mode==='webgpu'){
     if(!navigator.gpu)throw Error('WebGPU unavailable. Try Chrome/Edge with a supported GPU.');
-    const W=await import('/vendor/three/build/three.webgpu.js');
-    renderer=new W.WebGPURenderer({canvas:$('view'),antialias:true});
+    renderer=new THREE.WebGPURenderer({canvas:$('view'),antialias:true});
     await renderer.init();
     if(!renderer.backend?.isWebGPUBackend)throw Error('WebGPU backend not active; fallback is not a valid WebGPU benchmark.');
   }else renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true});
-  renderer.setPixelRatio(1);
+  renderer.setPixelRatio(scale);
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1;
   renderer.shadowMap.enabled=true;
@@ -68,6 +75,7 @@ async function init(){
   if(!res.ok)throw Error('Build the world first: python -m world_builder.build');
   manifest=await res.json();
   if(manifest.schema!=='svift.world/0.1')throw Error('Unsupported world schema.');
+  if(manifest.builder_version!=='R02a')throw Error('R01 world is outdated. Rebuild: python -m world_builder.build');
   const gltf=await new GLTFLoader().loadAsync('./world/'+manifest.files.mesh);
   scene.add(gltf.scene);
   if(manifest.files.orthophoto){
@@ -81,7 +89,7 @@ async function init(){
   const sun=new THREE.DirectionalLight(0xffead4,2.1);
   sun.position.set(400,500,-250);scene.add(sun);
   loadMs=performance.now()-startLoad;
-  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · geometry baseline, not final visual quality';
+  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · surface-conforming road, not final visual quality';
   $('msg').textContent+=' | '+mode+' | '+Math.round(loadMs)+' ms load';
   $('seek').max=manifest.section.length_m;
   $('play').disabled=$('reset').disabled=$('seek').disabled=$('bench').disabled=false;
@@ -93,3 +101,4 @@ async function init(){
   renderer.setAnimationLoop(frame);
 }
 init().catch(e=>{$('msg').textContent='ERROR: '+e.message;console.error(e);});
+
