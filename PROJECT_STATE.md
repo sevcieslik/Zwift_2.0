@@ -2,9 +2,9 @@
 
 - Project: SVIFT Visual Engine V2; repository: sevcieslik/Zwift_2.0.
 - Active branch: visual-engine-v2. Baseline main commit: 5fc104810538c7e4c810be2995b275c636604f99.
-- Latest implementation commit: 39522129a78dca5c2f118e47fa75c97a8c1593ae (R03a). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
+- Latest implementation commit: 90b0edbc604cb0c974e03b12f89f2d6a0143035a (R04a). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
 - Working method: SVIFT Working Agreement v0.1, published in docs/project/WORKING_AGREEMENT.md.
-- Latest immutable checkpoint: docs/checkpoints/2026-12-18_R03a_target.md.
+- Latest immutable checkpoint: docs/checkpoints/2026-12-18_R04a.md.
 - Owner: repository owner. AI role: technical lead, developer and validation assistant. Owner is final visual/UAT/release approver.
 - Target pilot: first 1,000 m of routes/snowdonia-rally.gpx; full route approximately 122.2 km. Real Welsh DTM, EPSG:27700, metres, GLB local X=east, Y=up, Z=south. Ground data and build under public/visual-lab/world are not checked into Git.
 
@@ -14,8 +14,8 @@
 | R01 portable DTM/GLB Lab | COMPLETE; real-data Windows build and both benchmarks observed | Geometry baseline seen; WebGPU lighting defect found |
 | R02a road continuity/render parity | COMPLETE in code, target real DTM and 2x benchmark both backends observed; synthetic parity PASS | R02a screenshots absent; subsequent R03a real parity observed |
 | R02b map alignment and grading | PARTIAL: offline horizontal candidate, QA overlay verified on real baked OSM + first-km GPX excerpt; vertical grading/bridge elevations HOLD | R02b candidate observed in R03a real run; vertical holds remain |
-| R03 geographic scene layers | PARTIAL: R03a mapped cover, draped water and footprint/woodland proxies implemented and synthetic smoke passed; water elevations and source/visual validation pending | Target real DTM technical PASS; final art NOT VERIFIED |
-| R04 naturalistic materials/vegetation/lighting | NOT STARTED | NOT VERIFIED |
+| R03 geographic scene layers | PARTIAL: R03a target-tested; R03b two stitched DTM rings and explicit lake candidate/hold QA implemented in R04a; synthetic validation only for new code | Real R04a terrain/shorelines NOT VERIFIED |
+| R04 naturalistic materials/vegetation/lighting | PARTIAL: R04a original foliage/grass, finer asphalt, gravel verge, simple pitched roofs, fog/ripple normals and optional shadows; synthetic smoke and unit tests | NOT VERIFIED; not final art |
 | R05 Unreal/web comparison | NOT STARTED | NOT VERIFIED |
 | R06 renderer selection | HOLD pending comparable evidence | NOT VERIFIED |
 | R07 rider/bike and animation | NOT STARTED | NOT VERIFIED |
@@ -27,6 +27,8 @@ R03a: actual four baked context tiles + first-km GPX excerpt, synthetic DTM; 97.
 
 R03a owner target 2026-12-18: both real_dtm/context reports 3840×2098, 1799 frames each, WebGL 59.954875541 FPS / WebGPU 59.953476902 FPS, P95 16.8ms, load 370/299ms. 508032 terrain + 3681 road + 298 buildings + 543312 tree proxy triangles = 1055323 nominal mesh triangles (not GPU workload), 19 building/462 tree proxies, 0 missing vertices, 8 grade holds. Both screenshots at 349m/345m show close visual parity; previous dark WebGPU defect not reproduced. 66m survey shows unresolved initial loop. 30s bench starts at zero and covers only ~250m, refresh capped. No final art/grade/water or full-km performance acceptance. GitHub Actions run 50263306887 completed success.
 
-Immediate work: R03b: address the visible straight horizon across the lake (suspected clipping at ~1.54km DTM scene edge), add multi-resolution real distant terrain preserving near resolution, shared origin and seam, and QA lake polygons/level (robust DTM estimate only where supported, no surveyed height claim, HOLD if unsuitable). No fake mountains or silent flattening of road/terrain. R04: replace toy-like tree crowns/flat-roof placeholders and smooth grass, coarse asphalt with original/licensed naturalistic vegetation, metre-scaled PBR materials, realistic verges, shadows and atmosphere; LOD and asset provenance. Compare 345–350m fixed viewpoints. Add a full-km or segment benchmark before performance conclusion. Maintain bridge grade holds, no renderer selection/merge/release.
+R04a: optional two stitched coarser DTM rings (~3.08km and ~9.24km square extents), precise inner-edge seam, no-data fail; explicit conditional lake plane QA with synthetic HOLD; new procedural art and full-km bench. Hosted synthetic DTM + actual first-km GPX excerpt/four baked tiles: 508032 near terrain / 3687 road / 161028 far terrain / 4341 context triangles, 24,000 grass tufts, 462 trees, 19 building proxies, 8 grade holds, zero missing near vertices. 23 tests executed PASS, 2 full-GPX tests skipped; JS/Node regression PASS. Hosted software browser smoke passed both actual render modes with shadows disabled and enabled at 640x400; not target performance. Real DTM coverage, material seams/lake acceptance, shadows and paired target performance remain unverified. See checkpoint.
 
-Parallel optional GS01 experiment: owner explicitly requested short Gaussian Splatting visual reference as an alternative, not primary engine work. [Reference experiment](docs/experiments/GS01_gaussian_splatting_reference.md): public external scenes, not integrated or benchmarked. No renderer change. Prior R03b/R04 scratch edits not committed; recover/reimplement and test before claiming delivery.
+Immediate work: owner real R04a build and matched 350m ride views plus full-km benchmark at 1x, then assess art/pacing and stress. R04b source realistic original/licensed vegetation, stonework, walls and surfaces; improve true-scale placement, lighting and water as evidence supports. Preserve roadway/grade holds, no renderer selection/merge/release.
+
+GS01 deferred at owner's direction. Potential distant backdrop experiment only; no integration, no new dependency, no engine replacement. [Reference experiment](docs/experiments/GS01_gaussian_splatting_reference.md).

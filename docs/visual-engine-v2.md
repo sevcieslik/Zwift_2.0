@@ -1,4 +1,4 @@
-# SVIFT Visual Engine V2 — checkpoint R03a
+# SVIFT Visual Engine V2 — checkpoint R04a
 
 Goal: naturalistic real-world cycling environment, not stylised low-poly. Keep the existing game and its Bluetooth, physics and multiplayer untouched while comparing renderers.
 
@@ -9,8 +9,8 @@ From the repository root on branch visual-engine-v2:
     py -3 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r world_builder/requirements.txt
     npm ci
-    .\.venv\Scripts\python.exe -m unittest world_builder.test_build world_builder.test_osm_alignment world_builder.test_context
-    .\.venv\Scripts\python.exe -m world_builder.build --osm-align --osm-context
+    .\.venv\Scripts\python.exe -m unittest world_builder.test_build world_builder.test_osm_alignment world_builder.test_context world_builder.test_viewshed
+    .\.venv\Scripts\python.exe -m world_builder.build --osm-align --osm-context --viewshed 2
     node scripts/test-visual-lab.mjs
     npm start
 
@@ -87,3 +87,7 @@ Tested diagnostic: real baked context/road tiles and first-km GPX excerpt, synth
 R03a owner target 2026-12-18: both real_dtm/context reports 3840×2098, 1799 frames each, WebGL 59.954875541 FPS / WebGPU 59.953476902 FPS, P95 16.8ms, load 370/299ms. 508032 terrain + 3681 road + 298 buildings + 543312 tree proxy triangles = 1055323 nominal mesh triangles (not GPU workload), 19 building/462 tree proxies, 0 missing vertices, 8 grade holds. Both screenshots at 349m/345m show close visual parity; previous dark WebGPU defect not reproduced. 66m survey shows unresolved initial loop. 30s bench starts at zero and covers only ~250m, refresh capped. No final art/grade/water or full-km performance acceptance. GitHub Actions run 50263306887 completed success.
 
 R03b: address the visible straight horizon across the lake (suspected clipping at ~1.54km DTM scene edge), add multi-resolution real distant terrain preserving near resolution, shared origin and seam, and QA lake polygons/level (robust DTM estimate only where supported, no surveyed height claim, HOLD if unsuitable). No fake mountains or silent flattening of road/terrain. R04: replace toy-like tree crowns/flat-roof placeholders and smooth grass, coarse asphalt with original/licensed naturalistic vegetation, metre-scaled PBR materials, realistic verges, shadows and atmosphere; LOD and asset provenance. Compare 345–350m fixed viewpoints. Add a full-km or segment benchmark before performance conclusion. Maintain bridge grade holds, no renderer selection/merge/release.
+
+## R04a pilot
+
+Optional --viewshed 1/2 extends the near DTM to two stitched outer grid rings (~3.08 and 9.24 km square for this section), --viewshed 0 preserves near-only. Real elevation no-data fails rather than substituting data. Outer tiles may be absent; manifest logs each missing tile and mapped fraction. Candidate lake plane uses robust DTM interior sampling only if the spread and coverage checks pass, otherwise HOLD (always for synthetic). Road candidate/grade holds are unchanged. Original procedural foliage, instanced grass, metre-scaled road/verge textures, simple pitched roofs and lighting/fog are provisional artwork. Default shadows enabled; use &shadows=0 for diagnostic comparison. Full route benchmark advances 1km at fixed 30km/h (~120s); use at native 1x before 2x stress. No target R04a acceptance or renderer selection. See checkpoint and NEXT_STEPS.

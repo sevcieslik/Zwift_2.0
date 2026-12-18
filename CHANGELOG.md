@@ -1,5 +1,11 @@
 # Change log — Visual Engine V2
 
+## R04a — 90b0edbc604cb0c974e03b12f89f2d6a0143035a
+- Stitched optional DTM rings, preserving near terrain; provenance and no-data checks, mapped outer color with missing tiles explicitly listed. Conditional lake plane QA, road/holes preserved and synthetic HOLD.
+- Original procedural leaf geometry/cards, instanced grass near road, fine material textures, gravel verge, regular pitched-roof proxies, ripple normals, fog and optional shadows. No new data or external asset dependency.
+- Full-km benchmark and pause redraw optimization; 23/25 Python tests executed PASS, two full-GPX skips; both software browser backends smoke PASS with shadows disabled and enabled at 640x400. Real target coverage, quality and performance pending.
+- GS01 deferred at owner direction, optional distant backdrop experiment only.
+ 
 ## R03a target verification (documentation only)
 - Paired owner real DTM 2x reports ~59.95 FPS / 16.8ms P95, close screenshot parity, 1,055,323 nominal mesh triangles. CI workflow success. No final art/grade/full-km approval; next distant terrain/water and realistic near-road art.
 

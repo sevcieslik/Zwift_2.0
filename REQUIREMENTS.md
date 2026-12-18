@@ -5,6 +5,7 @@
 - Preserve working gameplay: trainer/device connection, power-to-speed physics, ride progress, group/network features, session history and route support, unless the owner approves a separate redesign.
 - Develop an isolated pilot on a separate branch before integration. Use actual terrain and map evidence when available and explicit synthetic fixtures only for engineering tests.
 - Improve one representative kilometre before scaling to the complete route. Compare browser rendering approaches rather than commit to a renderer without measured evidence.
+- Keep Gaussian splatting deferred; optional future distant scenery experiment only, not the primary road-following scene or renderer.
 - Maintain durable decisions, checkpoints, test evidence, notes and handovers in this repository.
 
 ## Proposed acceptance targets — not approved release thresholds

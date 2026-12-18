@@ -25,3 +25,9 @@
 | I-018 | Straight horizon across lake, suspected clipped near DTM extent | R03b confirm and add real distant terrain with seam treatment. |
 | I-019 | Stylized tree crowns, smooth grass, coarse asphalt and block buildings | Replace proxies with original/licensed naturalistic art, prioritize near-road views. |
 | I-020 | 30s benchmark covers first ~250m, nominal triangles not GPU work | Full-km/segment testing and representative art before performance conclusion. |
+
+| I-021 | New 9.24km square DTM extent only tested on synthetic elevation; normal/material seams and real coverage unknown | Owner real build; explicit reduced --viewshed fallback for actual no-data only. |
+| I-022 | Outer context coverage incomplete in hosted excerpt (5/52 missing tiles respectively), generic base appearance outside mapped cover | Report tile IDs/hashes; verify full repository and rights; no invented map. |
+| I-023 | Lake plane conditional candidate, distant water remains draped; not a surveyed level nor physically reflected scene | Synthetic HOLD; actual lake QA target required. |
+| I-024 | Original procedural foliage/cards, grass, pitched roof proxies and materials not scanned or final photorealistic assets | R04b source verified assets and visual UAT. |
+| I-025 | New scene default shadow performance and full route benchmark not verified on owner GPU | Compare at 1x, same shadow setting; &shadows=0 diagnostic. Software FPS not target performance. |

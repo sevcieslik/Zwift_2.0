@@ -54,3 +54,15 @@ R03a owner target 2026-12-18: both real_dtm/context reports 3840×2098, 1799 fra
 | T-24 | Full-km traversal/segment performance | NOT VERIFIED; current benchmark ~250m. |
 
 See target checkpoint for exact user input fingerprints and reported evidence.
+
+## R04a evidence
+
+| ID | Case | Result |
+|---|---|---|
+| T-25 | Exact stitched fine/coarse seam, area/winding and no-data failure | PASS hosted synthetic numerical tests. No real DTM or normal/material seam claim. |
+| T-26 | Candidate flat water polygon with holes/road cutout; irregular slope and synthetic hold | PASS hosted numerical tests; real lake level NOT VERIFIED. |
+| T-27 | Deterministic grass avoidance and regular pitched roof geometry | PASS hosted unit tests. Visual placement/asset acceptance NOT VERIFIED. |
+| T-28 | New scene smoke on actual WebGL and WebGPU at 350m | PASS both in headless software rendering at 640x400 with shadows off and on; no page errors. Intermediate 1000x650 WebGL shadow screenshot timed out; final smaller smoke passed; target shadows NOT VERIFIED. |
+| T-29 | Owner real DTM, both matched visual views and full route benchmark | NOT VERIFIED. Full route control implemented, not exercised for 120 seconds in hosted software. |
+
+Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node regression and JS syntax PASS. CI updated, R04a remote run not yet observed. See checkpoint.

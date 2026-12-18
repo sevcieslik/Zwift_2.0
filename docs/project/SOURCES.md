@@ -18,3 +18,9 @@ Generated scene: public/visual-lab/world/manifest.json and world.glb (ignored); 
 - SRC-03 (extension): actual baked tiles 14/8002/5330 and /5331, 14/8003/5330 and /5331, all fingerprints in R03a checkpoint and per-run manifest. GeoJSON generated directly by the existing MVT decoding dependency, preserve polygon rings/holes, clips to owning tile. Visible attribution: OpenStreetMap contributors, OpenMapTiles/OpenFreeMap. License and snapshot vintage audit still open before redistribution.
 - SRC-07: original code-generated colors, fine normal/roughness and road aggregate textures; no external photos, game asset or scan. Manifest SHA-256 per image. No claim of sampled surface reflectance.
 - SRC-08: deterministic tree instances and generalized building extrusion geometry from mapped extent/footprint. Tree positions/species/heights and building heights/roof shape not measured. Water-class material draped on terrain. Treat as visual approximations, not additional survey evidence.
+
+## R04a extension
+
+- SRC-02: same DTM adapter/source for optional two coarser outer rings, preserve exact inner boundary; no new DEM source. Real extent not verified hosted; fail on missing elevation. Lake plane is a candidate from DTM polygon interior samples only, not independent surveyed height.
+- SRC-03: reuse local baked tiles for far terrain context. Hosted fixture limited to four tiles; list missing outer tiles separately in manifest. Unknown cover receives generic original visual treatment, not a mapped classification.
+- SRC-06: no external asset acquired; foliage alpha texture, procedural materials/grass, roofs and verge generated from tracked original code, not photographs or measured structures. Source/licensing before asset adoption and distribution remain open. GS01 deferred (no splat source copied or integrated).
