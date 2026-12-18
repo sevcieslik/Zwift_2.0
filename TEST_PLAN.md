@@ -70,3 +70,7 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 ## R04a laptop follow-up
 
 - T-29 PARTIAL: real build/technical rendering observed; 0 missing near vertices, 1 lake candidate, 9236.92m viewshed. WebGPU native 30s average 23.24 FPS/P95 83.2ms, below candidate performance goal; WebGL 2x image only (19 FPS instant at 196m). No whole-km, matching-scales parity or visual acceptance. GPU specs unknown. Next compare 1x shadows on/off both modes. See docs/checkpoints/2026-12-18_R04a_laptop.md.
+
+## Paired laptop results
+
+- T-29 PARTIAL: six measured runs with same R04a real QA; WebGL 1x on 37.43/35.90 FPS (P95 33.5/33.8ms), off 43.09 (33.4ms); WebGPU 1x on 23.24 (83.2ms), off 29.26 (66.7ms); WebGL 2x on 15.23 (116.7ms). Native WebGL average meets proposed 30FPS threshold for first 250m; P95 near/slightly above 33.3ms; WebGPU fails average. Full-km, adapter selection, visual acceptance not verified. See docs/checkpoints/2026-12-18_R04a_laptop_benchmarks.md.

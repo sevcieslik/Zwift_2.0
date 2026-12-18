@@ -16,9 +16,9 @@ If dependencies missing, run npm ci and install world_builder/requirements.txt i
 
 Open http://localhost:3000/visual-lab/?renderer=webgl and http://localhost:3000/visual-lab/?renderer=webgpu. At ~350m compare ride views; inspect the start and whole kilometre for road continuity, grass and shadows, horizon/terrain ring seams and water. Use Full route benchmark (120s at 30km/h for 1km) at native render scale 1x first; retain both JSON files and screenshots. Run separately with &shadows=0 if default shadows are problematic (do not compare unlike settings). 2x stress only after native test is stable. Save builder console and manifest QA, especially lake holds and missing outer tiles.
 
-## Laptop follow-up (R04a real build already observed)
+## Laptop follow-up (paired R04a matrix received)
 
-Do not rebuild or re-download solely for diagnostics. Record GPU and driver, CPU, browser and power settings. On the same viewport/power mode, benchmark 30s at 1x WebGL/shadows on, WebGL/shadows off and WebGPU/shadows off; existing WebGPU/shadows-on JSON is 23.24 FPS / 83.2ms P95 (1920x911). Repeat baseline if setup changed. Parameter &shadows=0 disables shadows. Retain reports; do not compare the 2x screenshot to native JSON or the previous desktop. Optimize once bottlenecks identified, before increasing visual complexity; full-route benchmark afterward. No visual acceptance.
+Use WebGL native as provisional reference on this laptop, no final engine selection. Verify active GPU using Chrome graphics diagnostics / Task Manager GPU engine (Intel UHD 630 and GTX 1050 Ti Max-Q both installed); keep power state and viewport constant for next tests. Six existing JSONs captured, no need to repeat unchanged runs. R04b first implement controlled layer isolation (grass/trees/shadows/terrain/water), record draw/triangle stats where supported, optimize distance-based grass/vegetation LOD and optional reduced resolution. Preserve actual DTM and road. Then compare on same 30s benchmark, followed by full route and matched real-data views. See docs/checkpoints/2026-12-18_R04a_laptop_benchmarks.md.
 
 ## Next independent slices
 

@@ -32,5 +32,5 @@
 | I-024 | Original procedural foliage/cards, grass, pitched roof proxies and materials not scanned or final photorealistic assets | R04b source verified assets and visual UAT. |
 | I-025 | New scene default shadow performance and full route benchmark not verified on owner GPU | Compare at 1x, same shadow setting; &shadows=0 diagnostic. Software FPS not target performance. |
 
-| I-026 | Laptop R04a 1x WebGPU 23.24 FPS/P95 83.2ms (30s, shadows on) | Below proposed 30FPS goal; GPU unknown, profile paired shadow settings/renderers; nominal grass count ~504k tris, cost not yet established. |
+| I-026 | Laptop R04a 1x WebGPU 23.24 FPS/P95 83.2ms (30s, shadows on) | Below proposed 30FPS goal; Installed adapters known, active adapter unknown. Paired results: WebGL 1x on ~36.66 FPS/off 43.09; WebGPU off 29.26. Profile independent grass/tree/terrain costs; nominal grass ~504k tris not isolated cost. Full route pending. |
 | I-027 | Real R04a 196m screenshot shows blue-green bands near road and lake with hard-edged materials | Diagnose stream/water/terrain shading and grade hold; don't assume root cause. Improve vegetation coverage, materials, sky and shoreline after evidence. |

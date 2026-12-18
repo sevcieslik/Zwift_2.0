@@ -1,5 +1,8 @@
 # Change log — Visual Engine V2
 
+## R04a laptop paired benchmarks (documentation only)
+- Six comparable first-250m reports, installed i7-8750H/UHD630/GTX1050Ti Max-Q. WebGL native on 35.90–37.43 FPS, off 43.09; WebGPU native on 23.24, off 29.26. WebGL 2x on 15.23. Active adapter and full-route evidence remain open; prioritize profiling/LOD, no final renderer selection.
+
 ## R04a laptop verification (documentation only)
 - Real DTM 9.24km extent build observed; 1 conditional lake candidate, 0 missing near vertices. WebGPU native 30s 23.24 FPS / P95 83.2ms, WebGL 2x snapshot only. Target laptop specs/paired profiling outstanding; no comparison with desktop or art acceptance.
 

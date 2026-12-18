@@ -4,7 +4,7 @@
 - Active branch: visual-engine-v2. Baseline main commit: 5fc104810538c7e4c810be2995b275c636604f99.
 - Latest implementation commit: 90b0edbc604cb0c974e03b12f89f2d6a0143035a (R04a). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
 - Working method: SVIFT Working Agreement v0.1, published in docs/project/WORKING_AGREEMENT.md.
-- Latest immutable checkpoint: docs/checkpoints/2026-12-18_R04a_laptop.md.
+- Latest immutable checkpoint: docs/checkpoints/2026-12-18_R04a_laptop_benchmarks.md.
 - Owner: repository owner. AI role: technical lead, developer and validation assistant. Owner is final visual/UAT/release approver.
 - Target pilot: first 1,000 m of routes/snowdonia-rally.gpx; full route approximately 122.2 km. Real Welsh DTM, EPSG:27700, metres, GLB local X=east, Y=up, Z=south. Ground data and build under public/visual-lab/world are not checked into Git.
 
@@ -31,6 +31,8 @@ R04a: optional two stitched coarser DTM rings (~3.08km and ~9.24km square extent
 
 Laptop R04a real_dtm observed: 9236.92m extent, 0 missing near vertices, 1 lake candidate, 23995 grass tufts; WebGPU 1x 1920×911 shadows on 30s 23.24 FPS / P95 83.2ms (250m); WebGL 2x screenshot only at 196m instant 19 FPS. Different computer and scales; no backend conclusion. See laptop checkpoint.
 
-Immediate work: collect laptop GPU specs, paired 1x 30s shadows on/off tests; identify bottleneck and budget LOD before richer art. Full-km and matched views remain pending. R04b source realistic original/licensed vegetation, stonework, walls and surfaces; improve true-scale placement, lighting and water as evidence supports. Preserve roadway/grade holds, no renderer selection/merge/release.
+Laptop paired evidence: i7-8750H, UHD 630 + GTX 1050 Ti Max-Q installed (active adapter unknown). WebGL native shadows-on 35.90/37.43 FPS, P95 33.8/33.5ms; off 43.09/33.4ms. WebGPU on 23.24/83.2ms, off 29.26/66.7ms. WebGL 2x shadows-on 15.23/116.7ms. Same reported worldQA, 30s/250m, not whole-km. WebGL provisional laptop reference only.
+
+Immediate work: verify active adapter and profile independent layer costs before richer art, add distance-based LOD/culling and quality levels. No need to repeat baseline matrix without change. Full-km and matched views remain pending. R04b source realistic original/licensed vegetation, stonework, walls and surfaces; improve true-scale placement, lighting and water as evidence supports. Preserve roadway/grade holds, no renderer selection/merge/release.
 
 GS01 deferred at owner's direction. Potential distant backdrop experiment only; no integration, no new dependency, no engine replacement. [Reference experiment](docs/experiments/GS01_gaussian_splatting_reference.md).
