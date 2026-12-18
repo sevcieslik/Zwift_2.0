@@ -23,3 +23,5 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 
 | D-015 / 2026-12-18 | Continue both current browser renderers; no performance-driven migration now. | IMPLEMENTED sequencing; renderer selection HOLD | Real R03a 2x refresh-capped both ~59.95 FPS; representative art/full-route comparison pending. |
 | D-016 / 2026-12-18 | Prioritize actual distant landscape/water, then near-road naturalistic materials, vegetation and light. | PROPOSED engineering plan | Hard horizon and low-detail proxies visible in owner views. |
+
+| D-017 / 2026-12-18 | Gaussian Splatting is optional GS01 reference experiment only; keep existing renderer roadmap primary. | AGREED | Owner request. External CC BY labelled samples reviewed as links; no integration/acceptance/benchmark. No Google-derived model under standard terms. |
