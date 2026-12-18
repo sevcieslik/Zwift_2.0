@@ -4,7 +4,7 @@
 |---|---|---|
 | I-001 | R01 WebGPU terrain/road nearly black due to mixed Three.js module constructors | R02a fix verified in Node and synthetic browser; real Windows benchmark both backends completed, paired screenshots still pending. Sky tone still differs slightly. |
 | I-002 | R01 road strip holes/jagged corners; GPS jitter | R02a real build observed; R02b offline OSM horizontal candidate matches 485/501 directly, retains 8 transitions and 8 unmatched; survey QA controls smoke-tested. Bridge heights, width, camber and grade NOT VERIFIED. |
-| I-003 | Bare green mesh/gray asphalt, limited horizon; no natural vegetation, water, buildings or realistic PBR detail | Expected current baseline, not target art. R03/R04. |
+| I-003 | Early art, limited horizon, coarse procedural materials, low-detail tree/building proxies | R03a geographic layer candidate; still not naturalistic target. R03b/R04. |
 | I-004 | Refresh-capped R01 FPS and one load measurement not a reliable GPU headroom comparison | R02a 2x reports also near refresh limit; do not repeat bare baseline without reason. Revisit with representative asset-rich scene. |
 | I-005 | Hosted environment failed real Welsh DTM TLS certificate check | Use owner workstation or authorized local data; don't disable verification. |
 | I-006 | R02a added Shapely dependency; real target build demonstrated by benchmark; exact dependency versions/pip check unreported | Record runtime when needed. |
@@ -16,3 +16,8 @@
 | I-011 | Original GPX loops/jitter near start (~0–20m); no confident match at 8 of 501 samples | Preserve raw track and report; assess whether route start itself needs owner-approved edit. |
 | I-012 | Two mapped bridge candidate groups (~200–206m and 394–400m) | Eight grade holds; draped road is not a bridge deck. Vertical alignment and real-world verification pending. |
 | I-013 | OSM horizontal candidate matching is local heuristic, not topological routing or surveyed centerline | Check full GPX and target screenshots; no claim of alignment accuracy beyond observed candidate matching. |
+
+| I-014 | Mapped water drapes on TIN; stream width assumed 1.5m; no verified water level/shoreline height or bridge deck | HOLD for actual water geometry, verify real DTM/evidence. |
+| I-015 | Tree species, exact positions/heights and building heights/roofs not measured; generalized footprints and original art proxies | Use as layout only; improve visual credibility and verify rights. |
+| I-016 | Full GPX fixture and R03a real DTM/target benchmarks not observed in hosted environment | 2 unit skips, diagnostic excerpt and software render only. Owner target run required. |
+| I-017 | Classified raster coverage 97.79% is not accuracy or evidence of complete map | Unknown class retained; check data vintage, fidelity, source and use rights. |

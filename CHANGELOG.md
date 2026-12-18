@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## R03a — 39522129a78dca5c2f118e47fa75c97a8c1593ae
+- Optional offline --osm-context extends existing baked tile adapter for cover, water/streams, buildings, with per-tile hashes and geometry/ring preservation.
+- Rasterized classes and original procedural color/normal/roughness textures; building extrusions and deterministic instanced woodland proxies; shared WebGL/WebGPU material and sky setup.
+- Synthetic DTM plus actual first-km GPX excerpt and four OSM tiles: 19 building proxies, 462 trees, 97.79% mapped pixel coverage, 0 missing vertices. 17 tests PASS, 2 skipped; both headless renderers PASS synthetic smoke. CI expanded. No real target acceptance or final art yet.
+
 ## R02b — 86d3ca81dfdc9eafb8617417e74ebb97729d5431
 - Real-data R02a stress reports recorded; both renderers near 60 FPS at 3840×2098.
 - Offline baked OSM road candidate adapter uses existing MVT dependencies, records exact tile hashes, retains bridge/layer tags, excludes clearly unsuitable candidates; explicit transitions/ambiguity and unmatched samples.

@@ -32,3 +32,14 @@ Commands: see NEXT_STEPS.md and docs/visual-engine-v2.md. No new test claims fro
 | T-17 | R02b real target candidate + grade review | NOT VERIFIED. Inspect first ~20 m and bridge groups before calling geographic accuracy accepted. |
 
 12 Python test cases total: 11 executed PASS, 1 skipped in hosted environment. JS syntax and Node regression PASS. Do not count the skip as a pass.
+
+## R03a evidence
+
+| ID | Case | Result |
+|---|---|---|
+| T-18 | Context geometry: holes and water priority; tile boundary clip; tunnels excluded; deterministic trees and road avoidance; building roof hole/winding; hashed textures | 6/6 new unit cases executed PASS. |
+| T-19 | Full repository GPX context fixture | SKIPPED hosted (full GPX unavailable); CI configured. Diagnostic used exact first-km GPX excerpt and four baked tiles, 97.79% raster coverage; 19 buildings, 462 tree proxies. |
+| T-20 | R03a synthetic browser visual smoke, same 350m chainage | PASS both actual WebGL/WebGPU software renderers; no page errors observed, screenshot terrain/road/woodland colors close. Not target FPS or real terrain evidence. |
+| T-21 | R03a real target build, paired real views and representative art-layer benchmark | NOT VERIFIED; owner review required. |
+
+Total hosted Python suite: 19 cases, **17 executed PASS, 2 SKIPPED** (full GPX fixtures). Node module regression and JS syntax PASS. CI extended to include context tests and synthetic context build; remote CI run not yet observed. See R03a checkpoint for exact input/output fingerprints.

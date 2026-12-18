@@ -1,4 +1,4 @@
-# SVIFT Visual Engine V2 — checkpoint R02b
+# SVIFT Visual Engine V2 — checkpoint R03a
 
 Goal: naturalistic real-world cycling environment, not stylised low-poly. Keep the existing game and its Bluetooth, physics and multiplayer untouched while comparing renderers.
 
@@ -9,8 +9,8 @@ From the repository root on branch visual-engine-v2:
     py -3 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r world_builder/requirements.txt
     npm ci
-    .\.venv\Scripts\python.exe -m unittest world_builder.test_build world_builder.test_osm_alignment
-    .\.venv\Scripts\python.exe -m world_builder.build --osm-align
+    .\.venv\Scripts\python.exe -m unittest world_builder.test_build world_builder.test_osm_alignment world_builder.test_context
+    .\.venv\Scripts\python.exe -m world_builder.build --osm-align --osm-context
     node scripts/test-visual-lab.mjs
     npm start
 
@@ -38,11 +38,11 @@ https://dev.epicgames.com/documentation/unreal-engine/packaging-your-project-for
 
 Web platform uses mobile deferred/forward rendering, not full desktop deferred. Verify actual supported features rather than assuming Nanite/Lumen parity. Cross-origin isolation and hosting configuration will be needed for packaged UE. Keep the existing game hosting unchanged until the independent benchmark works.
 
-## Known limitations / acceptance gates
+## Historical R01/R02a limitations / acceptance gates
 
 R01 and R02a are geometry and interchange baselines, NOT the photorealistic target. R02a lightly smooths the horizontal GPX (max 2 m) and clips a buffered road footprint to the exact terrain facets, with 0.06 m vertical clearance. No OSM snap or engineered grading yet. No water, land cover, OSM objects, PBR terrain layers, foliage, avatar or advanced lighting. Optional ortho is deliberately only a coarse reference. No quality claim without a real-data screenshot. Benchmark JSON measures client frame intervals and initial load, not GPU time. Compare on identical hardware, viewport, route, camera and data; collect multiple warmed runs.
 
-Next: R02b snap the route to real road data, generate graded road corridor with junction/bridge exceptions; R03 OSM water, land cover and buildings plus DSM-derived vegetation where valid; R04 licensed PBR assets, vegetation instancing, LOD and calibrated sky; R05 Unreal importer and same camera benchmark; R06 visual comparison and renderer selection. Prioritise road-level appearance and natural lighting over extra game features.
+Original roadmap: R02b snap the route to real road data, generate graded road corridor with junction/bridge exceptions; R03 OSM water, land cover and buildings plus DSM-derived vegetation where valid; R04 licensed PBR assets, vegetation instancing, LOD and calibrated sky; R05 Unreal importer and same camera benchmark; R06 visual comparison and renderer selection. Prioritise road-level appearance and natural lighting over extra game features.
 
 Do not merge into main until visual and performance targets have been demonstrated. 30 FPS minimum and 60 FPS target at 1080p are proposed acceptance targets, not measured results.
 
@@ -75,3 +75,9 @@ Real DTM, identical R02a 1000 m course, 3840×2098 drawing buffer; 508032 terrai
 
 ## R02b optional horizontal map alignment
 `python -m world_builder.build --osm-align` uses pre-baked repo OSM tiles, requires installed Node dependencies, preserves raw route and original progress chainage. No downloads or changes to the legacy game's route logic. Use Survey view and Alignment QA to show original GPX (orange), candidate alignment (cyan), transition/unresolved (yellow) and bridge/grade hold (red). Debug disabled during benchmark. Without flag, use smoothed GPX baseline. Candidate matching is heuristic and not surveyed accuracy. Width remains assumed; bridge/tunnel elevation and road grade remain HOLD. Real first-km OSM+GPX excerpt produced 485 direct, 8 transition, 8 unmatched, 0 ambiguous/discontinuity, mean shift 2.37m, max 4.77m, eight mapped grade holds. No visual asset expansion in this stage. See latest checkpoint and NEXT_STEPS.md.
+
+## R03a mapped geographic context
+
+Build with --osm-align --osm-context (optional independent flags). R03a rejects stale earlier builder versions; rebuild. Local tiles only, no network OSM fetch. Raster cover IDs + class pixels and tile hashes are serialized in manifest.context. Generated world includes landcover-class.png, terrain-color.jpg, terrain-roughness.png, terrain-detail-normal.png, road-color.png, road-normal.png, and building meshes in world.glb. Tree instance positions and prototype parameters recorded in manifest; browser creates original proxy vegetation using shared Three.js materials. Sky gradient and fog remain simple. No new external art assets or new dependencies. Optional orthophoto, if provided, takes priority as terrain albedo while context roughness/detail and placement remain active.
+
+Tested diagnostic: real baked context/road tiles and first-km GPX excerpt, synthetic DTM, 1539.49m scene extent, 2048² classified raster, 97.79% classified coverage, 19 building proxies, 462 tree proxies. Actual source classes include woods/water; output extent contains grass, woods, scrub, rock, developed and narrow stream proxies. Water is draped, not a verified water plane; trees and roofs are generalized placeholders. R03a 17 tests PASS / 2 skipped, both software Chromium backends at 350m display close coloration. Real DTM and new asset performance on owner machine pending. See NEXT_STEPS.md for exact replay, compare 1x first and 2x if useful.

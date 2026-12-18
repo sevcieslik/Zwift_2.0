@@ -1,27 +1,29 @@
 # Next steps — 2026-12-18
 
-## Immediate action (R02b candidate review)
+## Immediate action (R03a candidate review)
 
-From repository root on branch visual-engine-v2, stop running server with Ctrl+C.
+From repository root on branch visual-engine-v2, stop running server with Ctrl+C. R02a/R02b dependencies unchanged.
 
 ```powershell
 git pull --ff-only
-npm ci
-.\.venv\Scripts\python.exe -m unittest -v world_builder.test_build world_builder.test_osm_alignment
-.\.venv\Scripts\python.exe -m world_builder.build --osm-align
+.\.venv\Scripts\python.exe -m unittest -v world_builder.test_build world_builder.test_osm_alignment world_builder.test_context
+.\.venv\Scripts\python.exe -m world_builder.build --osm-align --osm-context
 npm start
 ```
 
-The existing R02a environment already produced both 2x reports; do not recreate it unless missing. If dependencies have changed or imports fail, install world_builder/requirements.txt and run pip check. The --osm-align adapter uses the existing baked local tiles (no remote OSM download). If tiles missing, fail explicitly; no silent fallback. Use without --osm-align only for the explicit GPX-only baseline.
+If dependencies missing, run npm ci and install world_builder/requirements.txt in the existing venv. No synthetic substitution for a real DTM test. The builder uses local baked tiles and requires their presence; source hashes recorded. No external OSM download.
 
-Open http://localhost:3000/visual-lab/?renderer=webgl and equivalent ?renderer=webgpu. Check the same chainage for real-data lighting; use Survey view + Alignment QA to inspect orange GPX, cyan horizontal candidate, yellow transitions/unresolved and red mapped grade holds. The first ~20 m has GPS loop/jitter; original data retained, not silently trimmed. Bridge deck elevation and engineered grade remain unknown; do not infer them from the draped surface. No additional performance benchmark needed for the bare scene unless defects appear; measure again with representative geographic/art layers.
+Open http://localhost:3000/visual-lab/?renderer=webgl and equivalent ?renderer=webgpu. Hard refresh. Check the same 350 m chainage (pause/seek); capture paired screenshots and other representative viewpoints. The display is early art/proxy geometry, not final art. Run paired 30-second benchmarks at the same 1x viewport (optional 2x comparison if both hold refresh rate). Keep JSON reports. Compare with R02a, not headless software FPS. Report visual artifacts or unexpectedly low frame rate.
 
-## Next independent engineering slice
-1. R03a — **visible geographically grounded scene**. Reuse baked tile landcover/water/landuse/building layers (actual first-km tiles contain them); inspect schema, exact coverage and rings/holes/overlap behavior, source provenance and documented terms. Add water/land cover/material placement with deterministic QA and a visible slice. No fictitious placement presented as mapped evidence. Keep unresolved bridge grades and start alignment flags in the backlog; horizontal match is not approved/surveyed road grade.
-2. R02b continuation — inspect full GPX and real user DTM corridor; verify map alignment/road width and vertical profile, obtain appropriate evidence for bridge decks/tunnels, distinguish observed grades from visualization approximations. Add regression and owner review before describing grade as accurate. Do not block independent R03 sourcing on unverified deck heights.
-3. R04 — realistic PBR materials, grass/hedges/trees/stone walls, instancing/LOD, sky and far landscape. Use original or appropriately licensed assets; compare fixed viewpoints.
-4. R05/R06 — verify current official Unreal/browser support, implement comparable scene; choose renderer based on representative quality/performance/deployment/maintenance evidence. No decision from refresh-capped bare mesh.
-5. R07 — original/licensed rider and bicycle models, animation/IK/cadence/kit customization.
-6. R08 — gameplay/hardware UAT, release/rollback and explicit owner acceptance.
+Use Survey view + Alignment QA at ~0–30m and ~200/394m to review original GPX and candidate, transitions/unresolved, and bridge grade holds. Height and width are not surveyed. No owner alteration to original GPX without approval.
 
-Record stage-specific acceptance and checkpoint at safe boundaries. Do not rebuild R01/R02a without specific regression or changed input.
+## Next independent engineering slices
+
+1. R03b: assess real DTM with aligned road and mapped contexts. Verify source coverage/vintage/rights, water level and lake/stream geometry, optional georeferenced imagery/DSM. Separate true elevations from proxies, address terrain/material seams, preserve grade holds.
+2. R04: replace coarse art with original or suitably licensed naturalistic PBR materials (asphalt, grass/heath, rock, soil), realistic tree/hedge/stone-wall assets with instancing/LOD, atmospheric perspective and lighting/shadows within GPU budget. Compare fixed camera views and maintain provenance. No proprietary game assets.
+3. R02b continuation: verify full GPX road alignment and vertical profile, bridge elevations, width/grade; maintain explicit holds. Do not block independent art sourcing.
+4. R05/R06: verify current official Unreal/browser support, implement equivalent scene/interchange; select renderer by representative quality/performance/deployment/maintenance evidence.
+5. R07: original/licensed rider and bike models, animation/IK/cadence/kit customization.
+6. R08: gameplay/hardware UAT, release/rollback and explicit owner acceptance.
+
+Record stage-specific acceptance and checkpoint at safe boundaries. Preserve main/legacy gameplay.

@@ -12,3 +12,9 @@ Do not confuse a reference with an accepted source. Record version/hash, role, C
 | SRC-06 | Licensed texture/asset, landcover/water/DSM collections | Candidate R03/R04 inputs | NOT SELECTED. Verify actual dataset provenance, permission and allowable redistribution. |
 
 Generated scene: public/visual-lab/world/manifest.json and world.glb (ignored); optional orthophoto.png. Record manifest/mesh SHA when received, run ID, exact code/config, data version, no-data and actual render outputs. No generated world or user screenshots stored in the public Git tree by this checkpoint.
+
+## R03a additions
+
+- SRC-03 (extension): actual baked tiles 14/8002/5330 and /5331, 14/8003/5330 and /5331, all fingerprints in R03a checkpoint and per-run manifest. GeoJSON generated directly by the existing MVT decoding dependency, preserve polygon rings/holes, clips to owning tile. Visible attribution: OpenStreetMap contributors, OpenMapTiles/OpenFreeMap. License and snapshot vintage audit still open before redistribution.
+- SRC-07: original code-generated colors, fine normal/roughness and road aggregate textures; no external photos, game asset or scan. Manifest SHA-256 per image. No claim of sampled surface reflectance.
+- SRC-08: deterministic tree instances and generalized building extrusion geometry from mapped extent/footprint. Tree positions/species/heights and building heights/roof shape not measured. Water-class material draped on terrain. Treat as visual approximations, not additional survey evidence.
