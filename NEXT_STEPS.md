@@ -1,29 +1,27 @@
 # Next steps — 2026-12-18
 
-## Immediate action (R02a target-machine validation)
+## Immediate action (R02b candidate review)
 
-Owner on Windows, from repository root, branch visual-engine-v2. Stop existing server with Ctrl+C if running. Update; don't reset or discard unrelated local work.
+From repository root on branch visual-engine-v2, stop running server with Ctrl+C.
 
 ```powershell
 git pull --ff-only
-git log -1 --oneline
-.\.venv\Scripts\python.exe -m pip install -r world_builder/requirements.txt
-.\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m unittest -v world_builder.test_build
-.\.venv\Scripts\python.exe -m world_builder.build
+npm ci
+.\.venv\Scripts\python.exe -m unittest -v world_builder.test_build world_builder.test_osm_alignment
+.\.venv\Scripts\python.exe -m world_builder.build --osm-align
 npm start
 ```
 
-Open http://localhost:3000/visual-lab/?renderer=webgl and http://localhost:3000/visual-lab/?renderer=webgpu. Hard refresh if needed. Capture both views at same chainage (e.g. 38 m; use slider to pause), run 30 s benchmarks at identical viewport, and optionally repeat with &scale=2 on both (4x pixels). Send actual downloaded JSON and screenshots; keep window visible. Record target versions and any error. Do not repeat the already successful R01 build/test unless investigating a specific regression.
+The existing R02a environment already produced both 2x reports; do not recreate it unless missing. If dependencies have changed or imports fail, install world_builder/requirements.txt and run pip check. The --osm-align adapter uses the existing baked local tiles (no remote OSM download). If tiles missing, fail explicitly; no silent fallback. Use without --osm-align only for the explicit GPX-only baseline.
 
-Expected: R02a real_dtm manifest, no missing vertices, continuous road overlay where road is visible, normal illuminated terrain on both backends. GPU performance or owner visual acceptance cannot be inferred from synthetic results. If acquisition fails, preserve logs/use an authorized local DTM; don't bypass TLS or pass synthetic output as real. See TEST_PLAN.md.
+Open http://localhost:3000/visual-lab/?renderer=webgl and equivalent ?renderer=webgpu. Check the same chainage for real-data lighting; use Survey view + Alignment QA to inspect orange GPX, cyan horizontal candidate, yellow transitions/unresolved and red mapped grade holds. The first ~20 m has GPS loop/jitter; original data retained, not silently trimmed. Bridge deck elevation and engineered grade remain unknown; do not infer them from the draped surface. No additional performance benchmark needed for the bare scene unless defects appear; measure again with representative geographic/art layers.
 
-## Development queue (do independent discovery while target validation is pending)
-1. **R02b — map alignment/road profile.** Inspect existing lib/osm.js, lib/vectortiles.js, baked data/vt and road cache; compare reuse vs adaptation. Extract actual road centreline for the selected corridor with QA for ambiguous/unsnapped sections. Detect bridge/tunnel/grade exceptions, preserve original track identity. Agree tolerances before grading; add independent regression cases. No invented road alignment or survey precision.
-2. **R03 — geographic context.** Identify permitted georeferenced imagery, land cover, water, structures/DSM sources and attribution. Create schema/source registry and representative samples; preserve CRS and no-data behavior. Don't scatter buildings/forest independently of mapped evidence.
-3. **R04 — visual slice.** Road PBR, terrain material detail, grass/hedges/trees/stone walls, instancing/LOD, natural sky/light and far landscape. Use licensed original assets, compare screenshots on the same route. No aesthetic acceptance by code tests alone.
-4. **R05/R06 — renderer evaluation/selection.** Verify current official engine/web toolchain and support, import common data into independently runnable candidate, benchmark with same content/lighting/camera and hardware. Browser deployment, memory/download, features and maintainability matter. Do not migrate the game based on claims about desktop engine features.
-5. **R07 — rider/bike.** Proportions, original or licensed rigged models, clean animation/IK, cadence sync, bike and kit customizability. Compare independent art tests.
-6. **R08 — integration.** Test end-to-end gameplay and hardware regression, staged release/rollback, owner acceptance.
+## Next independent engineering slice
+1. R03a — **visible geographically grounded scene**. Reuse baked tile landcover/water/landuse/building layers (actual first-km tiles contain them); inspect schema, exact coverage and rings/holes/overlap behavior, source provenance and documented terms. Add water/land cover/material placement with deterministic QA and a visible slice. No fictitious placement presented as mapped evidence. Keep unresolved bridge grades and start alignment flags in the backlog; horizontal match is not approved/surveyed road grade.
+2. R02b continuation — inspect full GPX and real user DTM corridor; verify map alignment/road width and vertical profile, obtain appropriate evidence for bridge decks/tunnels, distinguish observed grades from visualization approximations. Add regression and owner review before describing grade as accurate. Do not block independent R03 sourcing on unverified deck heights.
+3. R04 — realistic PBR materials, grass/hedges/trees/stone walls, instancing/LOD, sky and far landscape. Use original or appropriately licensed assets; compare fixed viewpoints.
+4. R05/R06 — verify current official Unreal/browser support, implement comparable scene; choose renderer based on representative quality/performance/deployment/maintenance evidence. No decision from refresh-capped bare mesh.
+5. R07 — original/licensed rider and bicycle models, animation/IK/cadence/kit customization.
+6. R08 — gameplay/hardware UAT, release/rollback and explicit owner acceptance.
 
-Stop at a real blocker only after exhausting reversible independent work; note it and checkpoint. Update state and test plan when each slice completes.
+Record stage-specific acceptance and checkpoint at safe boundaries. Do not rebuild R01/R02a without specific regression or changed input.

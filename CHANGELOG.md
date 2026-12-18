@@ -1,5 +1,11 @@
 # Change log — Visual Engine V2
 
+## R02b — 86d3ca81dfdc9eafb8617417e74ebb97729d5431
+- Real-data R02a stress reports recorded; both renderers near 60 FPS at 3840×2098.
+- Offline baked OSM road candidate adapter uses existing MVT dependencies, records exact tile hashes, retains bridge/layer tags, excludes clearly unsuitable candidates; explicit transitions/ambiguity and unmatched samples.
+- Optional --osm-align and survey/QA toggle; no engineered grade or new art assets. 11 test executions PASS, 1 full-GPX fixture skip; real OSM + GPX excerpt diagnostic and synthetic browser smoke PASS. Real target R02b review pending.
+
+
 ## 2026-12-18 — project working agreement v0.1
 Documentation-only project setup: requirements, decision ledger, live state, test/hold records, source registry, immutable checkpoint, handover and resume instructions. No gameplay or renderer code changed; previous test results are retained with their original scope.
 

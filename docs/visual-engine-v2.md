@@ -1,4 +1,4 @@
-# SVIFT Visual Engine V2 — checkpoint R02a
+# SVIFT Visual Engine V2 — checkpoint R02b
 
 Goal: naturalistic real-world cycling environment, not stylised low-poly. Keep the existing game and its Bluetooth, physics and multiplayer untouched while comparing renderers.
 
@@ -8,9 +8,9 @@ From the repository root on branch visual-engine-v2:
 
     py -3 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r world_builder/requirements.txt
-    .\.venv\Scripts\python.exe -m unittest world_builder.test_build
-    .\.venv\Scripts\python.exe -m world_builder.build
     npm ci
+    .\.venv\Scripts\python.exe -m unittest world_builder.test_build world_builder.test_osm_alignment
+    .\.venv\Scripts\python.exe -m world_builder.build --osm-align
     node scripts/test-visual-lab.mjs
     npm start
 
@@ -69,3 +69,9 @@ WebGL screenshot showed an interrupted/jagged GPX road and untextured green terr
 - Update Windows: stop npm with Ctrl+C, git pull, reinstall requirements (new: Shapely), rebuild the real world, npm start and hard-refresh. Report paired screenshots at the same chainage.
 
 Local validation: seven Python tests passed; Node module identity and loader export regression passed; both backends rendered the synthetic scene at chainage 38 m in a headless Chromium software-rendering test. Terrain and road colors now match closely (sky tone still differs). This is a visual smoke test, not GPU performance evidence. Access to the live Welsh DTM failed in the hosted environment due to TLS certificate validation; rerun the real-data benchmark on the user's Windows machine. No Unreal comparison yet.
+
+## R02a target-machine 2× stress — 2026-12-18
+Real DTM, identical R02a 1000 m course, 3840×2098 drawing buffer; 508032 terrain + 4125 road triangles, no missing vertices. Both 1799 frames: WebGL 59.964468 FPS (542ms load), WebGPU 59.954676 FPS (304ms load), P95 16.8ms each. Single loads and refresh-capped frame intervals do not establish relative speed or headroom. Real-data visual parity not yet observed in screenshots.
+
+## R02b optional horizontal map alignment
+`python -m world_builder.build --osm-align` uses pre-baked repo OSM tiles, requires installed Node dependencies, preserves raw route and original progress chainage. No downloads or changes to the legacy game's route logic. Use Survey view and Alignment QA to show original GPX (orange), candidate alignment (cyan), transition/unresolved (yellow) and bridge/grade hold (red). Debug disabled during benchmark. Without flag, use smoothed GPX baseline. Candidate matching is heuristic and not surveyed accuracy. Width remains assumed; bridge/tunnel elevation and road grade remain HOLD. Real first-km OSM+GPX excerpt produced 485 direct, 8 transition, 8 unmatched, 0 ambiguous/discontinuity, mean shift 2.37m, max 4.77m, eight mapped grade holds. No visual asset expansion in this stage. See latest checkpoint and NEXT_STEPS.md.

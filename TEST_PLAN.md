@@ -10,9 +10,9 @@ States: PASS = sufficient observed evidence for the specific test; FAIL = observ
 | T-04 | R02a geometry, raster/no-data, smoothing, stale manifest, synthetic end-to-end | Seven unit tests including exact TIN facet overlay; pass | Hosted Python 3.12, 7/7 PASS |
 | T-05 | R02a actual Three.js r170 shared classes and GLTFLoader symbols | Node regression succeeds | Hosted Node, PASS: scripts/test-visual-lab.mjs |
 | T-06 | R02a synthetic browser smoke | Visible surface and controls on both genuine backends, same chainage | Hosted headless Chromium software graphics, chainage 38m, PASS for visual smoke; neither real data nor target GPU |
-| T-07 | R02a Windows installation/build and render parity | Versioned real_dtm, no missing vertices; lit continuous road in both | NOT VERIFIED |
-| T-08 | Controlled real visual bench | Same code/data/renderSize/camera and warmed run; log FPS, P95 and load, distinguish monitor cap | R01 JSON 59.98/59.97 FPS, P95 both 16.8ms; baseline observed, R02a and asset-rich scenes NOT VERIFIED |
-| T-09 | Road map matching/profile and discontinuities | QA alignment, grades, ambiguous links, bridges/tunnels; no fabricated source | NOT VERIFIED, R02b |
+| T-07 | R02a Windows installation/build and render parity | Versioned real_dtm, no missing vertices; lit continuous road in both | PARTIAL: R02a real build and paired 2x JSON pass for technical execution; screenshot parity and individual test/pip output not received |
+| T-08 | Controlled real visual bench | Same code/data/renderSize/camera and warmed run; log FPS, P95 and load, distinguish monitor cap | R01 JSON 59.98/59.97 FPS, P95 both 16.8ms; baseline observed, R02a at 3840×2098 both ~60 FPS, P95 16.8ms; asset-rich scenes NOT VERIFIED |
+| T-09 | Road map matching/profile and discontinuities | QA alignment, grades, ambiguous links, bridges/tunnels; no fabricated source | PARTIAL: real OSM tile/GPX excerpt match pass for candidate; real full-route/grade validation NOT VERIFIED |
 | T-10 | Landscape visual review | Owner compares matched viewpoints, naturalistic material/distribution and sky | NOT VERIFIED, R03/R04 |
 | T-11 | Browser portability/stress/streaming | Supported backends, no unexpected fallback; acceptable load, memory, frame consistency on agreed hardware | NOT VERIFIED |
 | T-12 | Game integration | Trainer/FTMS, power, drafting, multiplayer, voice, ride export, kits, route traversal and rollback | NOT VERIFIED, R08 |
@@ -21,3 +21,14 @@ States: PASS = sufficient observed evidence for the specific test; FAIL = observ
 Each execution records date, code SHA, builder/world version, input/config fingerprint or gap, runtime, GPU/browser if relevant, procedure, actual result, evidence references and reviewer. Retain failed cases as regression fixtures. Do not mark release-ready while owner UAT or mandatory checks are outstanding. Current technical smoke CI: .github/workflows/visual-lab.yml; remote CI execution/required-branch enforcement is not inferred from the file's existence.
 
 Commands: see NEXT_STEPS.md and docs/visual-engine-v2.md. No new test claims from the documentation bootstrap.
+
+## R02b additional evidence
+
+| ID | Case | Result |
+|---|---|---|
+| T-14 | Four new unit cases: mapped bridge, parallel ambiguity, unmatched transition, nearby footway exclusion | PASS (4/4 hosted) |
+| T-15 | Exact full-GPX+tile regression | SKIPPED locally (full GPX absent); CI configured; actual 500-line excerpt first-km diagnostic matched 485/501 direct plus 8 transitions and 8 unmatched; eight bridge/layer holds. |
+| T-16 | R02b true backend startup and survey/QA controls | PASS for headless Chromium synthetic visual smoke on both renderers; NOT VERIFIED on real target. |
+| T-17 | R02b real target candidate + grade review | NOT VERIFIED. Inspect first ~20 m and bridge groups before calling geographic accuracy accepted. |
+
+12 Python test cases total: 11 executed PASS, 1 skipped in hosted environment. JS syntax and Node regression PASS. Do not count the skip as a pass.
