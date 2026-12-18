@@ -5,9 +5,10 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const mode = params.get('renderer') === 'webgpu' ? 'webgpu' : 'webgl';
 const scale = params.get('scale') === '2' ? 2 : 1;
-const buildVersion = 'R02a';
+const buildVersion = 'R02b';
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10000);
+let debugGroup, survey = false;
 let renderer, manifest, running = true, distance = 0, last = 0, fps = 0, frames = [];
 let benchmark = null, startLoad = performance.now(), loadMs = null;
 const speed = 30 / 3.6;
@@ -47,8 +48,13 @@ function frame(now){
   if(distance>=manifest.section.length_m)running=false;
   const p=sample(distance),target=sample(distance+18);
   if(target.distanceTo(p)<0.1)target.copy(p).add(p.clone().sub(sample(distance-10)));
-  camera.position.copy(p).add(new THREE.Vector3(0,1.65,0));
-  target.y+=1.3; camera.lookAt(target);
+  if(survey){
+    camera.position.copy(p).add(new THREE.Vector3(0,150,45));
+    camera.lookAt(p);
+  }else{
+    camera.position.copy(p).add(new THREE.Vector3(0,1.65,0));
+    target.y+=1.3; camera.lookAt(target);
+  }
   renderer.render(scene,camera);
   if(raw>0){fps=fps?fps*0.95+1000/raw*0.05:1000/raw;}
   if(benchmark && raw>0){
@@ -58,7 +64,7 @@ function frame(now){
   $('seek').value=distance;
   $('stats').textContent=distance.toFixed(0)+' m / '+manifest.section.length_m+' m · '+fps.toFixed(0)+' FPS · 30 km/h';
 }
-function setBenchControls(active){for(const id of ['bench','play','reset','seek'])$(id).disabled=active;}
+function setBenchControls(active){for(const id of ['bench','play','reset','seek','qa','survey'])$(id).disabled=active;}
 async function init(){
   if(mode==='webgpu'){
     if(!navigator.gpu)throw Error('WebGPU unavailable. Try Chrome/Edge with a supported GPU.');
@@ -75,9 +81,26 @@ async function init(){
   if(!res.ok)throw Error('Build the world first: python -m world_builder.build');
   manifest=await res.json();
   if(manifest.schema!=='svift.world/0.1')throw Error('Unsupported world schema.');
-  if(manifest.builder_version!=='R02a')throw Error('R01 world is outdated. Rebuild: python -m world_builder.build');
+  if(manifest.builder_version!=='R02b')throw Error('Older world is outdated. Rebuild: python -m world_builder.build --osm-align');
   const gltf=await new GLTFLoader().loadAsync('./world/'+manifest.files.mesh);
   scene.add(gltf.scene);
+  // Debug layers are disabled by default and explicitly disabled for benchmarks.
+  debugGroup=new THREE.Group();
+  function routeLine(xyz,color){
+    const geom=new THREE.BufferGeometry().setFromPoints(xyz.map(([x,y,z])=>new THREE.Vector3(x,y+0.6,z)));
+    debugGroup.add(new THREE.Line(geom,new THREE.LineBasicMaterial({color})));
+  }
+  routeLine(manifest.route.raw_xyz,0xffa21c);
+  routeLine(manifest.route.xyz,0x33e5fd);
+  const markerGeom=new THREE.SphereGeometry(0.8,8,6);
+  const critical=new THREE.MeshBasicMaterial({color:0xff304d});
+  const uncertain=new THREE.MeshBasicMaterial({color:0xffd531});
+  manifest.alignment?.states.forEach((s,i)=>{
+    if(s.status==='matched'&&!s.grade_hold)return;
+    const mark=new THREE.Mesh(markerGeom,s.grade_hold?critical:uncertain);
+    mark.position.set(...manifest.route.xyz[i]);mark.position.y+=1.1;debugGroup.add(mark);
+  });
+  debugGroup.visible=false;scene.add(debugGroup);
   if(manifest.files.orthophoto){
     const tex=await new THREE.TextureLoader().loadAsync('./world/'+manifest.files.orthophoto);
     tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=false;
@@ -91,12 +114,19 @@ async function init(){
   loadMs=performance.now()-startLoad;
   $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · surface-conforming road, not final visual quality';
   $('msg').textContent+=' | '+mode+' | '+Math.round(loadMs)+' ms load';
+  if(manifest.alignment){
+    const a=manifest.alignment;
+    $('msg').textContent+=' | OSM: '+a.counts.matched+' direct, '+a.counts.transition+' transitions, '+(a.counts.unmatched+a.counts.ambiguous+a.counts.discontinuity)+' unresolved · grade holds '+a.grade_holds;
+  }else $('msg').textContent+=' | GPX only';
+
   $('seek').max=manifest.section.length_m;
-  $('play').disabled=$('reset').disabled=$('seek').disabled=$('bench').disabled=false;
+  $('play').disabled=$('reset').disabled=$('seek').disabled=$('bench').disabled=$('qa').disabled=$('survey').disabled=false;
+  $('qa').onclick=()=>{debugGroup.visible=!debugGroup.visible;$('qa').textContent=debugGroup.visible?'Hide QA':'Alignment QA';$('legend').hidden=!debugGroup.visible;};
+  $('survey').onclick=()=>{survey=!survey;running=false;$('survey').textContent=survey?'Ride view':'Survey view';};
   $('play').onclick=()=>{running=!running;};
   $('reset').onclick=()=>{distance=0;running=true;};
   $('seek').oninput=e=>{distance=Number(e.target.value);running=false;};
-  $('bench').onclick=()=>{distance=0;running=true;frames=[];benchmark=performance.now();last=benchmark;setBenchControls(true);};
+  $('bench').onclick=()=>{survey=false;debugGroup.visible=false;$('legend').hidden=true;$('qa').textContent='Alignment QA';$('survey').textContent='Survey view';distance=0;running=true;frames=[];benchmark=performance.now();last=benchmark;setBenchControls(true);};
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&benchmark){benchmark=null;frames=[];setBenchControls(false);$('msg').textContent+=' | benchmark cancelled (tab hidden)';}});
   renderer.setAnimationLoop(frame);
 }

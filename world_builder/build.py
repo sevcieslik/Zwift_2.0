@@ -92,7 +92,7 @@ def terrain_mesh(grid, step):
 
 
 ROAD_CLEARANCE_M = 0.06
-BUILDER_VERSION = "R02a"
+BUILDER_VERSION = "R02b"
 
 
 def smooth_route(route, max_shift=2.0, passes=4):
@@ -246,7 +246,13 @@ def build(args):
     centre = (route.max(axis=0) + route.min(axis=0))/2
     west, north = float(centre[0]-span/2), float(centre[1]+span/2)
     raw_local = np.column_stack([route[:, 0]-west, north-route[:, 1]])
-    local = smooth_route(raw_local)
+    alignment = None
+    if getattr(args, "osm_align", False):
+        from world_builder.osm_alignment import extract_candidates, match_route
+        aligned, alignment = match_route(route, crs, extract_candidates(route, crs))
+        local = np.column_stack([aligned[:,0]-west, north-aligned[:,1]])
+    else:
+        local = smooth_route(raw_local)
     source = args.dem or DEFAULT_DEM
     if args.synthetic:
         z, x = np.mgrid[:size, :size]*step
@@ -273,19 +279,26 @@ def build(args):
     path_y = sample_surface(heights, local[:, 0], local[:, 1], step)+ROAD_CLEARANCE_M
     # Centreline height is sampled from the terrain; road grading is a future stage.
     route_xyz = np.column_stack([local[:, 0], path_y, local[:, 1]])
+    raw_y = sample_surface(heights, raw_local[:,0], raw_local[:,1], step)+ROAD_CLEARANCE_M
+    raw_xyz = np.column_stack([raw_local[:,0],raw_y,raw_local[:,1]])
     manifest = dict(schema="svift.world/0.1", builder_version=BUILDER_VERSION, data_mode="synthetic" if args.synthetic else "real_dtm",
                     source=dict(gpx=Path(args.gpx).name, gpx_sha256=hashlib.sha256(Path(args.gpx).read_bytes()).hexdigest(),
                                 dem=source, orthophoto=str(args.orthophoto) if args.orthophoto else None),
                     crs=crs.to_string(), origin=dict(easting=west, northing=north, elevation=base),
                     axes="X=east,Y=up,Z=south; metres", grid=dict(size=size, spacing_m=step, extent_m=span),
                     section=dict(start_m=args.start, length_m=args.length, route_length_m=total, road_width_m=args.road_width),
-                    route=dict(distance_m=distances.tolist(), xyz=route_xyz.tolist()),
+                    route=dict(distance_m=distances.tolist(), xyz=route_xyz.tolist(), raw_xyz=raw_xyz.tolist()),
+                    alignment=alignment,
                     files=dict(mesh="world.glb", orthophoto=texture),
                     qa=dict(dtm_min_m=base, dtm_max_m=float(h.max()), missing_vertices=0,
                             terrain_triangles=int(len(terrain[2])//3), road_triangles=int(len(road[2])//3),
-                            max_route_smoothing_m=float(np.linalg.norm(local-raw_local,axis=1).max()),
+                            max_route_smoothing_m=0.0 if alignment else float(np.linalg.norm(local-raw_local,axis=1).max()),
+                            alignment_mode="osm_candidate" if alignment else "smoothed_gpx",
+                            max_map_shift_m=alignment["max_applied_shift_m"] if alignment else 0.0,
+                            grade_holds=alignment["grade_holds"] if alignment else 0,
                             road_surface_clearance_m=ROAD_CLEARANCE_M),
-                    limitations=["Lightly smoothed GPX horizontal alignment (max 2 m), not OSM-snapped.",
+                    limitations=["Conservative OSM candidate alignment; unmatched and transition stations explicitly retained."
+                                 if alignment else "Lightly smoothed GPX horizontal alignment (max 2 m), not OSM-snapped.",
                                  "Road draped on DTM; no bridge, tunnel, camber or engineered road grading.",
                                  "No vegetation, land-cover or buildings yet.",
                                  "Vertical datum inherited from DTM; verify before combining datasets."])
@@ -307,6 +320,8 @@ def main():
     dem = p.add_mutually_exclusive_group()
     dem.add_argument("--dem", help="Georeferenced DTM GeoTIFF/COG; default is the Welsh DTM.")
     dem.add_argument("--synthetic", action="store_true", help="Explicit offline smoke test; never real data.")
+    p.add_argument("--osm-align", action="store_true",
+                   help="Use baked OSM road candidates (requires npm ci); retain unmatched stations and report bridge/tunnel grade holds.")
     p.add_argument("--orthophoto", help="Optional georeferenced RGB GeoTIFF; licensed by the operator.")
     args = p.parse_args()
     try:

@@ -14,12 +14,13 @@
   document.head.appendChild(map);
 </script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#20282c;color:#eee;font:14px system-ui}canvas{display:block;width:100vw;height:100vh}#panel{position:absolute;top:12px;left:12px;max-width:calc(100vw - 24px);padding:14px;background:#172027e8;border:1px solid #68727b;border-radius:8px}h1{font-size:16px;margin:0 0 8px}p{margin:6px 0}button,input{margin:5px 3px}button{padding:6px 10px}#msg{white-space:pre-wrap;max-width:500px}#seek{width:min(320px,70vw)}
+*{box-sizing:border-box}body{margin:0;background:#20282c;color:#eee;font:14px system-ui}canvas{display:block;width:100vw;height:100vh}#panel{position:absolute;top:12px;left:12px;max-width:min(510px,calc(100vw - 24px));padding:14px;background:#172027e8;border:1px solid #68727b;border-radius:8px}h1{font-size:16px;margin:0 0 8px}p{margin:6px 0}button,input{margin:5px 3px}button{padding:6px 10px}#msg{white-space:pre-wrap;max-width:500px}#seek{width:min(320px,70vw)}
 </style></head><body>
-<canvas id="view"></canvas><div id="panel"><h1>SVIFT / Snowdonia Visual Lab R02a</h1>
+<canvas id="view"></canvas><div id="panel"><h1>SVIFT / Snowdonia Visual Lab R02b</h1>
 <p id="msg">Loading…</p><p><button id="play" disabled>Play / pause</button><button id="reset" disabled>Restart</button>
-<button id="bench" disabled>30 s benchmark</button></p>
+<button id="bench" disabled>30 s benchmark</button>
+<button id="qa" disabled>Alignment QA</button><button id="survey" disabled>Survey view</button></p>
 <p><input id="seek" type="range" min="0" max="1000" value="0" disabled></p>
-<p id="stats"></p><p id="resolution"></p><p><a style="color:#b9d6ff" href="?renderer=webgl">WebGL</a> · <a style="color:#b9d6ff" href="?renderer=webgpu">WebGPU</a></p><p>Stress test: <a style="color:#b9d6ff" href="?renderer=webgl&scale=2">WebGL 2×</a> · <a style="color:#b9d6ff" href="?renderer=webgpu&scale=2">WebGPU 2×</a></p></div>
+<p id="legend" hidden>Orange: original GPX · Cyan: candidate alignment · Yellow: unresolved/transition · Red: mapped grade hold</p><p id="stats"></p><p id="resolution"></p><p><a style="color:#b9d6ff" href="?renderer=webgl">WebGL</a> · <a style="color:#b9d6ff" href="?renderer=webgpu">WebGPU</a></p><p>Stress test: <a style="color:#b9d6ff" href="?renderer=webgl&scale=2">WebGL 2×</a> · <a style="color:#b9d6ff" href="?renderer=webgpu&scale=2">WebGPU 2×</a></p></div>
 <script type="module" src="./lab.js"></script></body></html>
 
