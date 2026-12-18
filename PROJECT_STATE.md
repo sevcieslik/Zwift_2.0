@@ -4,7 +4,7 @@
 - Active branch: visual-engine-v2. Baseline main commit: 5fc104810538c7e4c810be2995b275c636604f99.
 - Latest implementation commit: 90b0edbc604cb0c974e03b12f89f2d6a0143035a (R04a). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
 - Working method: SVIFT Working Agreement v0.1, published in docs/project/WORKING_AGREEMENT.md.
-- Latest immutable checkpoint: docs/checkpoints/2026-12-18_R04a.md.
+- Latest immutable checkpoint: docs/checkpoints/2026-12-18_R04a_laptop.md.
 - Owner: repository owner. AI role: technical lead, developer and validation assistant. Owner is final visual/UAT/release approver.
 - Target pilot: first 1,000 m of routes/snowdonia-rally.gpx; full route approximately 122.2 km. Real Welsh DTM, EPSG:27700, metres, GLB local X=east, Y=up, Z=south. Ground data and build under public/visual-lab/world are not checked into Git.
 
@@ -14,8 +14,8 @@
 | R01 portable DTM/GLB Lab | COMPLETE; real-data Windows build and both benchmarks observed | Geometry baseline seen; WebGPU lighting defect found |
 | R02a road continuity/render parity | COMPLETE in code, target real DTM and 2x benchmark both backends observed; synthetic parity PASS | R02a screenshots absent; subsequent R03a real parity observed |
 | R02b map alignment and grading | PARTIAL: offline horizontal candidate, QA overlay verified on real baked OSM + first-km GPX excerpt; vertical grading/bridge elevations HOLD | R02b candidate observed in R03a real run; vertical holds remain |
-| R03 geographic scene layers | PARTIAL: R03a target-tested; R03b two stitched DTM rings and explicit lake candidate/hold QA implemented in R04a; synthetic validation only for new code | Real R04a terrain/shorelines NOT VERIFIED |
-| R04 naturalistic materials/vegetation/lighting | PARTIAL: R04a original foliage/grass, finer asphalt, gravel verge, simple pitched roofs, fog/ripple normals and optional shadows; synthetic smoke and unit tests | NOT VERIFIED; not final art |
+| R03 geographic scene layers | PARTIAL: R03a target-tested; R03b two stitched DTM rings and explicit lake candidate/hold QA implemented in R04a; synthetic validation and laptop real DTM technical smoke | Real terrain visible; shoreline accuracy NOT VERIFIED |
+| R04 naturalistic materials/vegetation/lighting | PARTIAL: R04a original foliage/grass, finer asphalt, gravel verge, simple pitched roofs, fog/ripple normals and optional shadows; synthetic smoke, unit tests and first laptop evidence | Visual quality NOT accepted; laptop performance below candidate 30 FPS |
 | R05 Unreal/web comparison | NOT STARTED | NOT VERIFIED |
 | R06 renderer selection | HOLD pending comparable evidence | NOT VERIFIED |
 | R07 rider/bike and animation | NOT STARTED | NOT VERIFIED |
@@ -29,6 +29,8 @@ R03a owner target 2026-12-18: both real_dtm/context reports 3840×2098, 1799 fra
 
 R04a: optional two stitched coarser DTM rings (~3.08km and ~9.24km square extents), precise inner-edge seam, no-data fail; explicit conditional lake plane QA with synthetic HOLD; new procedural art and full-km bench. Hosted synthetic DTM + actual first-km GPX excerpt/four baked tiles: 508032 near terrain / 3687 road / 161028 far terrain / 4341 context triangles, 24,000 grass tufts, 462 trees, 19 building proxies, 8 grade holds, zero missing near vertices. 23 tests executed PASS, 2 full-GPX tests skipped; JS/Node regression PASS. Hosted software browser smoke passed both actual render modes with shadows disabled and enabled at 640x400; not target performance. Real DTM coverage, material seams/lake acceptance, shadows and paired target performance remain unverified. See checkpoint.
 
-Immediate work: owner real R04a build and matched 350m ride views plus full-km benchmark at 1x, then assess art/pacing and stress. R04b source realistic original/licensed vegetation, stonework, walls and surfaces; improve true-scale placement, lighting and water as evidence supports. Preserve roadway/grade holds, no renderer selection/merge/release.
+Laptop R04a real_dtm observed: 9236.92m extent, 0 missing near vertices, 1 lake candidate, 23995 grass tufts; WebGPU 1x 1920×911 shadows on 30s 23.24 FPS / P95 83.2ms (250m); WebGL 2x screenshot only at 196m instant 19 FPS. Different computer and scales; no backend conclusion. See laptop checkpoint.
+
+Immediate work: collect laptop GPU specs, paired 1x 30s shadows on/off tests; identify bottleneck and budget LOD before richer art. Full-km and matched views remain pending. R04b source realistic original/licensed vegetation, stonework, walls and surfaces; improve true-scale placement, lighting and water as evidence supports. Preserve roadway/grade holds, no renderer selection/merge/release.
 
 GS01 deferred at owner's direction. Potential distant backdrop experiment only; no integration, no new dependency, no engine replacement. [Reference experiment](docs/experiments/GS01_gaussian_splatting_reference.md).

@@ -26,8 +26,11 @@
 | I-019 | Stylized tree crowns, smooth grass, coarse asphalt and block buildings | Replace proxies with original/licensed naturalistic art, prioritize near-road views. |
 | I-020 | 30s benchmark covers first ~250m, nominal triangles not GPU work | Full-km/segment testing and representative art before performance conclusion. |
 
-| I-021 | New 9.24km square DTM extent only tested on synthetic elevation; normal/material seams and real coverage unknown | Owner real build; explicit reduced --viewshed fallback for actual no-data only. |
+| I-021 | New 9.24km square DTM extent built on real laptop; whole-scene normal/material seams and coverage not verified | Inspect entire route; explicit reduced --viewshed fallback for actual no-data only. |
 | I-022 | Outer context coverage incomplete in hosted excerpt (5/52 missing tiles respectively), generic base appearance outside mapped cover | Report tile IDs/hashes; verify full repository and rights; no invented map. |
 | I-023 | Lake plane conditional candidate, distant water remains draped; not a surveyed level nor physically reflected scene | Synthetic HOLD; actual lake QA target required. |
 | I-024 | Original procedural foliage/cards, grass, pitched roof proxies and materials not scanned or final photorealistic assets | R04b source verified assets and visual UAT. |
 | I-025 | New scene default shadow performance and full route benchmark not verified on owner GPU | Compare at 1x, same shadow setting; &shadows=0 diagnostic. Software FPS not target performance. |
+
+| I-026 | Laptop R04a 1x WebGPU 23.24 FPS/P95 83.2ms (30s, shadows on) | Below proposed 30FPS goal; GPU unknown, profile paired shadow settings/renderers; nominal grass count ~504k tris, cost not yet established. |
+| I-027 | Real R04a 196m screenshot shows blue-green bands near road and lake with hard-edged materials | Diagnose stream/water/terrain shading and grade hold; don't assume root cause. Improve vegetation coverage, materials, sky and shoreline after evidence. |

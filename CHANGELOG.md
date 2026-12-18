@@ -1,5 +1,8 @@
 # Change log — Visual Engine V2
 
+## R04a laptop verification (documentation only)
+- Real DTM 9.24km extent build observed; 1 conditional lake candidate, 0 missing near vertices. WebGPU native 30s 23.24 FPS / P95 83.2ms, WebGL 2x snapshot only. Target laptop specs/paired profiling outstanding; no comparison with desktop or art acceptance.
+
 ## R04a — 90b0edbc604cb0c974e03b12f89f2d6a0143035a
 - Stitched optional DTM rings, preserving near terrain; provenance and no-data checks, mapped outer color with missing tiles explicitly listed. Conditional lake plane QA, road/holes preserved and synthetic HOLD.
 - Original procedural leaf geometry/cards, instanced grass near road, fine material textures, gravel verge, regular pitched-roof proxies, ripple normals, fog and optional shadows. No new data or external asset dependency.
