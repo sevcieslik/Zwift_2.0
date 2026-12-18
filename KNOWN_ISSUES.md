@@ -2,10 +2,10 @@
 
 | ID | Issue | State / action |
 |---|---|---|
-| I-001 | R01 WebGPU terrain/road nearly black due to mixed Three.js module constructors | R02a fix verified in Node and synthetic browser; real Windows benchmark both backends completed, paired screenshots still pending. Sky tone still differs slightly. |
+| I-001 | R01 WebGPU terrain/road nearly black due to mixed Three.js module constructors | R02a fix verified in Node and synthetic browser; R03a real Windows screenshots show close parity at 345/349m; slight sky tone difference. |
 | I-002 | R01 road strip holes/jagged corners; GPS jitter | R02a real build observed; R02b offline OSM horizontal candidate matches 485/501 directly, retains 8 transitions and 8 unmatched; survey QA controls smoke-tested. Bridge heights, width, camber and grade NOT VERIFIED. |
 | I-003 | Early art, limited horizon, coarse procedural materials, low-detail tree/building proxies | R03a geographic layer candidate; still not naturalistic target. R03b/R04. |
-| I-004 | Refresh-capped R01 FPS and one load measurement not a reliable GPU headroom comparison | R02a 2x reports also near refresh limit; do not repeat bare baseline without reason. Revisit with representative asset-rich scene. |
+| I-004 | Refresh-capped R01 FPS and one load measurement not a reliable GPU headroom comparison | R02a and R03a 2x reports also near refresh limit; do not repeat bare baseline without reason. Revisit with representative asset-rich scene. |
 | I-005 | Hosted environment failed real Welsh DTM TLS certificate check | Use owner workstation or authorized local data; don't disable verification. |
 | I-006 | R02a added Shapely dependency; real target build demonstrated by benchmark; exact dependency versions/pip check unreported | Record runtime when needed. |
 | I-007 | Unreal import/browser build and equivalent asset set not implemented | Check official current capabilities, licenses, toolchain and constraints before evaluation. |
@@ -19,5 +19,9 @@
 
 | I-014 | Mapped water drapes on TIN; stream width assumed 1.5m; no verified water level/shoreline height or bridge deck | HOLD for actual water geometry, verify real DTM/evidence. |
 | I-015 | Tree species, exact positions/heights and building heights/roofs not measured; generalized footprints and original art proxies | Use as layout only; improve visual credibility and verify rights. |
-| I-016 | Full GPX fixture and R03a real DTM/target benchmarks not observed in hosted environment | 2 unit skips, diagnostic excerpt and software render only. Owner target run required. |
+| I-016 | Hosted full GPX fixture/real DTM unavailable | Local skips preserved; owner real target evidence received; remote R03a CI success. |
 | I-017 | Classified raster coverage 97.79% is not accuracy or evidence of complete map | Unknown class retained; check data vintage, fidelity, source and use rights. |
+
+| I-018 | Straight horizon across lake, suspected clipped near DTM extent | R03b confirm and add real distant terrain with seam treatment. |
+| I-019 | Stylized tree crowns, smooth grass, coarse asphalt and block buildings | Replace proxies with original/licensed naturalistic art, prioritize near-road views. |
+| I-020 | 30s benchmark covers first ~250m, nominal triangles not GPU work | Full-km/segment testing and representative art before performance conclusion. |

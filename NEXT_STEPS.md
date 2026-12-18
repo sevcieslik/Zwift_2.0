@@ -1,6 +1,6 @@
 # Next steps — 2026-12-18
 
-## Immediate action (R03a candidate review)
+## R03a target review received
 
 From repository root on branch visual-engine-v2, stop running server with Ctrl+C. R02a/R02b dependencies unchanged.
 
@@ -13,14 +13,12 @@ npm start
 
 If dependencies missing, run npm ci and install world_builder/requirements.txt in the existing venv. No synthetic substitution for a real DTM test. The builder uses local baked tiles and requires their presence; source hashes recorded. No external OSM download.
 
-Open http://localhost:3000/visual-lab/?renderer=webgl and equivalent ?renderer=webgpu. Hard refresh. Check the same 350 m chainage (pause/seek); capture paired screenshots and other representative viewpoints. The display is early art/proxy geometry, not final art. Run paired 30-second benchmarks at the same 1x viewport (optional 2x comparison if both hold refresh rate). Keep JSON reports. Compare with R02a, not headless software FPS. Report visual artifacts or unexpectedly low frame rate.
-
-Use Survey view + Alignment QA at ~0–30m and ~200/394m to review original GPX and candidate, transitions/unresolved, and bridge grade holds. Height and width are not surveyed. No owner alteration to original GPX without approval.
+The owner completed real target views and paired 2x benchmarks; no repeat needed on unchanged R03a. See target checkpoint.
 
 ## Next independent engineering slices
 
-1. R03b: assess real DTM with aligned road and mapped contexts. Verify source coverage/vintage/rights, water level and lake/stream geometry, optional georeferenced imagery/DSM. Separate true elevations from proxies, address terrain/material seams, preserve grade holds.
-2. R04: replace coarse art with original or suitably licensed naturalistic PBR materials (asphalt, grass/heath, rock, soil), realistic tree/hedge/stone-wall assets with instancing/LOD, atmospheric perspective and lighting/shadows within GPU budget. Compare fixed camera views and maintain provenance. No proprietary game assets.
+1. R03b: address the visible straight horizon across the lake (suspected clipping at ~1.54km DTM scene edge), add multi-resolution real distant terrain preserving near resolution, shared origin and seam, and QA lake polygons/level (robust DTM estimate only where supported, no surveyed height claim, HOLD if unsuitable). No fake mountains or silent flattening of road/terrain. R04: replace toy-like tree crowns/flat-roof placeholders and smooth grass, coarse asphalt with original/licensed naturalistic vegetation, metre-scaled PBR materials, realistic verges, shadows and atmosphere; LOD and asset provenance. Compare 345–350m fixed viewpoints. Add a full-km or segment benchmark before performance conclusion. Maintain bridge grade holds, no renderer selection/merge/release.
+2. R04: naturalistic art as above; verify exterior material rights, maintain both backends and measured quality targets.
 3. R02b continuation: verify full GPX road alignment and vertical profile, bridge elevations, width/grade; maintain explicit holds. Do not block independent art sourcing.
 4. R05/R06: verify current official Unreal/browser support, implement equivalent scene/interchange; select renderer by representative quality/performance/deployment/maintenance evidence.
 5. R07: original/licensed rider and bike models, animation/IK/cadence/kit customization.

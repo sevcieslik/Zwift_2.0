@@ -40,6 +40,17 @@ Commands: see NEXT_STEPS.md and docs/visual-engine-v2.md. No new test claims fro
 | T-18 | Context geometry: holes and water priority; tile boundary clip; tunnels excluded; deterministic trees and road avoidance; building roof hole/winding; hashed textures | 6/6 new unit cases executed PASS. |
 | T-19 | Full repository GPX context fixture | SKIPPED hosted (full GPX unavailable); CI configured. Diagnostic used exact first-km GPX excerpt and four baked tiles, 97.79% raster coverage; 19 buildings, 462 tree proxies. |
 | T-20 | R03a synthetic browser visual smoke, same 350m chainage | PASS both actual WebGL/WebGPU software renderers; no page errors observed, screenshot terrain/road/woodland colors close. Not target FPS or real terrain evidence. |
-| T-21 | R03a real target build, paired real views and representative art-layer benchmark | NOT VERIFIED; owner review required. |
+| T-21 | R03a real target build, paired real views and representative art-layer benchmark | PASS technical candidate and limited 30s 2x test; final art/grade/full-km NOT VERIFIED. |
 
 Total hosted Python suite: 19 cases, **17 executed PASS, 2 SKIPPED** (full GPX fixtures). Node module regression and JS syntax PASS. CI extended to include context tests and synthetic context build; remote CI run not yet observed. See R03a checkpoint for exact input/output fingerprints.
+
+## Target follow-up
+R03a owner target 2026-12-18: both real_dtm/context reports 3840×2098, 1799 frames each, WebGL 59.954875541 FPS / WebGPU 59.953476902 FPS, P95 16.8ms, load 370/299ms. 508032 terrain + 3681 road + 298 buildings + 543312 tree proxy triangles = 1055323 nominal mesh triangles (not GPU workload), 19 building/462 tree proxies, 0 missing vertices, 8 grade holds. Both screenshots at 349m/345m show close visual parity; previous dark WebGPU defect not reproduced. 66m survey shows unresolved initial loop. 30s bench starts at zero and covers only ~250m, refresh capped. No final art/grade/water or full-km performance acceptance. GitHub Actions run 50263306887 completed success.
+
+| ID | Case | Result |
+|---|---|---|
+| T-22 | GitHub Actions on 2015ce4 | PASS, run 50263306887 completed success. |
+| T-23 | Close paired real visual parity | PASS for technical smoke (chainage differs); not pixel equality or VIS-01 acceptance. |
+| T-24 | Full-km traversal/segment performance | NOT VERIFIED; current benchmark ~250m. |
+
+See target checkpoint for exact user input fingerprints and reported evidence.

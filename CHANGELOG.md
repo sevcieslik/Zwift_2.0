@@ -1,5 +1,8 @@
 # Change log — Visual Engine V2
 
+## R03a target verification (documentation only)
+- Paired owner real DTM 2x reports ~59.95 FPS / 16.8ms P95, close screenshot parity, 1,055,323 nominal mesh triangles. CI workflow success. No final art/grade/full-km approval; next distant terrain/water and realistic near-road art.
+
 ## R03a — 39522129a78dca5c2f118e47fa75c97a8c1593ae
 - Optional offline --osm-context extends existing baked tile adapter for cover, water/streams, buildings, with per-tile hashes and geometry/ring preservation.
 - Rasterized classes and original procedural color/normal/roughness textures; building extrusions and deterministic instanced woodland proxies; shared WebGL/WebGPU material and sky setup.

@@ -20,3 +20,6 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 
 | D-013 / 2026-12-18 | R03a optional context: reuse exact baked z14 cover, use tile-owner clipping and semantic overlap priority; preserve holes, distinguish unknown cover. | IMPLEMENTED candidate | 3952212; 97.79% classified coverage in pilot, not map accuracy. |
 | D-014 / 2026-12-18 | Use original procedural texture, generalized flat-roof building extrusions and deterministic woodland proxies; water is draped class material with 1.5m assumed stream width. | IMPLEMENTED temporary proxies, NOT accepted art | No surveyed tree/building heights or water level; replacement in R03b/R04. No new external art or terrain source. |
+
+| D-015 / 2026-12-18 | Continue both current browser renderers; no performance-driven migration now. | IMPLEMENTED sequencing; renderer selection HOLD | Real R03a 2x refresh-capped both ~59.95 FPS; representative art/full-route comparison pending. |
+| D-016 / 2026-12-18 | Prioritize actual distant landscape/water, then near-road naturalistic materials, vegetation and light. | PROPOSED engineering plan | Hard horizon and low-detail proxies visible in owner views. |
