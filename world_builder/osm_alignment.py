@@ -22,13 +22,16 @@ PAVED_CANDIDATES = {"motorway", "trunk", "primary", "secondary", "tertiary",
 
 def extract_candidates(route, crs):
     """Request only local repo tiles covering a buffered route bbox."""
-    to_ll = Transformer.from_crs(crs, 4326, always_xy=True)
     lo, hi = np.min(route, axis=0)-100, np.max(route, axis=0)+100
-    lon, lat = to_ll.transform([lo[0], lo[0], hi[0], hi[0]],
-                               [lo[1], hi[1], lo[1], hi[1]])
-    bbox = [min(lon), min(lat), max(lon), max(lat)]
+    return extract_bbox(crs, [lo[0], lo[1], hi[0], hi[1]])
+
+
+def extract_bbox(crs, bounds, include_context=False):
+    """Read the shared offline MVT adapter for a projected area."""
+    to_ll = Transformer.from_crs(crs, 4326, always_xy=True)
+    bbox = list(to_ll.transform_bounds(*bounds, densify_pts=21))
     run = subprocess.run(["node", str(ROOT/"scripts/export-visual-osm.mjs")],
-                         input=json.dumps({"bbox": bbox}), text=True, capture_output=True,
+                         input=json.dumps({"bbox": bbox, "includeContext": include_context}), text=True, capture_output=True,
                          timeout=30, check=False)
     if run.returncode:
         raise ValueError(run.stderr.strip() or "OSM export failed")

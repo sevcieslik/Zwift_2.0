@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { applyContext, makeSky } from './context.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const mode = params.get('renderer') === 'webgpu' ? 'webgpu' : 'webgl';
 const scale = params.get('scale') === '2' ? 2 : 1;
-const buildVersion = 'R02b';
+const buildVersion = 'R03a';
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10000);
-let debugGroup, survey = false;
+let debugGroup, sky, proxyTriangles=0, survey = false;
 let renderer, manifest, running = true, distance = 0, last = 0, fps = 0, frames = [];
 let benchmark = null, startLoad = performance.now(), loadMs = null;
 const speed = 30 / 3.6;
@@ -17,7 +18,7 @@ const result = (label, values) => {
     renderScale: scale, threeRevision: THREE.REVISION, dataMode: manifest.data_mode, route: manifest.source.gpx,
     section: manifest.section, viewport: [window.innerWidth, window.innerHeight],
     renderSize: [renderer.domElement.width, renderer.domElement.height],
-    worldQA: manifest.qa,
+    worldQA: manifest.qa, contextEnabled: Boolean(manifest.context), vegetationProxyTriangles: proxyTriangles,
     speed_kmh: 30, assetLoadMs: Math.round(loadMs), sampleSeconds: values.reduce((a,b)=>a+b,0)/1000,
     frames: values.length, fps: 1000*values.length/values.reduce((a,b)=>a+b,0),
     p95FrameMs: [...values].sort((a,b)=>a-b)[Math.ceil(values.length*0.95)-1] };
@@ -55,6 +56,7 @@ function frame(now){
     camera.position.copy(p).add(new THREE.Vector3(0,1.65,0));
     target.y+=1.3; camera.lookAt(target);
   }
+  if(sky)sky.position.copy(camera.position);
   renderer.render(scene,camera);
   if(raw>0){fps=fps?fps*0.95+1000/raw*0.05:1000/raw;}
   if(benchmark && raw>0){
@@ -81,7 +83,7 @@ async function init(){
   if(!res.ok)throw Error('Build the world first: python -m world_builder.build');
   manifest=await res.json();
   if(manifest.schema!=='svift.world/0.1')throw Error('Unsupported world schema.');
-  if(manifest.builder_version!=='R02b')throw Error('Older world is outdated. Rebuild: python -m world_builder.build --osm-align');
+  if(manifest.builder_version!=='R03a')throw Error('Older world is outdated. Rebuild: python -m world_builder.build --osm-align --osm-context');
   const gltf=await new GLTFLoader().loadAsync('./world/'+manifest.files.mesh);
   scene.add(gltf.scene);
   // Debug layers are disabled by default and explicitly disabled for benchmarks.
@@ -101,7 +103,10 @@ async function init(){
     mark.position.set(...manifest.route.xyz[i]);mark.position.y+=1.1;debugGroup.add(mark);
   });
   debugGroup.visible=false;scene.add(debugGroup);
-  if(manifest.files.orthophoto){
+  if(manifest.context){
+    proxyTriangles=await applyContext(scene,gltf.scene,manifest);
+    sky=makeSky();scene.add(sky);
+  }else if(manifest.files.orthophoto){
     const tex=await new THREE.TextureLoader().loadAsync('./world/'+manifest.files.orthophoto);
     tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=false;
     gltf.scene.traverse(o=>{if(o.isMesh&&o.name==='Terrain'){o.material.map=tex;o.material.color.set(0xffffff);o.material.needsUpdate=true;}});
@@ -112,12 +117,13 @@ async function init(){
   const sun=new THREE.DirectionalLight(0xffead4,2.1);
   sun.position.set(400,500,-250);scene.add(sun);
   loadMs=performance.now()-startLoad;
-  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · surface-conforming road, not final visual quality';
+  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · mapped context pilot, not final art';
   $('msg').textContent+=' | '+mode+' | '+Math.round(loadMs)+' ms load';
   if(manifest.alignment){
     const a=manifest.alignment;
     $('msg').textContent+=' | OSM: '+a.counts.matched+' direct, '+a.counts.transition+' transitions, '+(a.counts.unmatched+a.counts.ambiguous+a.counts.discontinuity)+' unresolved · grade holds '+a.grade_holds;
   }else $('msg').textContent+=' | GPX only';
+  if(manifest.context){$('msg').textContent+=' | '+manifest.context.tree_proxies+' tree / '+manifest.context.building_proxies+' building proxies';$('attribution').hidden=false;}
 
   $('seek').max=manifest.section.length_m;
   $('play').disabled=$('reset').disabled=$('seek').disabled=$('bench').disabled=$('qa').disabled=$('survey').disabled=false;

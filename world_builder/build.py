@@ -92,7 +92,7 @@ def terrain_mesh(grid, step):
 
 
 ROAD_CLEARANCE_M = 0.06
-BUILDER_VERSION = "R02b"
+BUILDER_VERSION = "R03a"
 
 
 def smooth_route(route, max_shift=2.0, passes=4):
@@ -274,8 +274,15 @@ def build(args):
             raise ValueError("Orthophoto must provide complete coverage with 8-bit RGB values.")
         texture = "orthophoto.png"
         Image.fromarray(np.rint(rgb).astype(np.uint8).transpose(1, 2, 0)).save(out/texture)
-    write_glb(out/"world.glb", [("Terrain", terrain, [0.23, 0.31, 0.15, 1]),
-                               ("Road", road, [0.12, 0.12, 0.12, 1])])
+    context=None
+    meshes=[("Terrain", terrain, [0.23, 0.31, 0.15, 1]),
+            ("Road", road, [0.12, 0.12, 0.12, 1])]
+    if getattr(args,"osm_context",False):
+        from world_builder.context import build_context
+        context, context_meshes=build_context(crs,west,north,span,local,args.road_width,
+                                              heights,step,out,sample_surface)
+        meshes.extend(context_meshes)
+    write_glb(out/"world.glb",meshes)
     path_y = sample_surface(heights, local[:, 0], local[:, 1], step)+ROAD_CLEARANCE_M
     # Centreline height is sampled from the terrain; road grading is a future stage.
     route_xyz = np.column_stack([local[:, 0], path_y, local[:, 1]])
@@ -288,19 +295,25 @@ def build(args):
                     axes="X=east,Y=up,Z=south; metres", grid=dict(size=size, spacing_m=step, extent_m=span),
                     section=dict(start_m=args.start, length_m=args.length, route_length_m=total, road_width_m=args.road_width),
                     route=dict(distance_m=distances.tolist(), xyz=route_xyz.tolist(), raw_xyz=raw_xyz.tolist()),
-                    alignment=alignment,
-                    files=dict(mesh="world.glb", orthophoto=texture),
+                    alignment=alignment, context=context,
+                    files=dict(mesh="world.glb", orthophoto=texture,
+                               context_textures=list(context["texture_sha256"]) if context else []),
                     qa=dict(dtm_min_m=base, dtm_max_m=float(h.max()), missing_vertices=0,
                             terrain_triangles=int(len(terrain[2])//3), road_triangles=int(len(road[2])//3),
                             max_route_smoothing_m=0.0 if alignment else float(np.linalg.norm(local-raw_local,axis=1).max()),
                             alignment_mode="osm_candidate" if alignment else "smoothed_gpx",
                             max_map_shift_m=alignment["max_applied_shift_m"] if alignment else 0.0,
                             grade_holds=alignment["grade_holds"] if alignment else 0,
+                            context_triangles=int(sum(len(m[1][2])//3 for m in meshes[2:])),
+                            building_proxies=context["building_proxies"] if context else 0,
+                            tree_proxies=context["tree_proxies"] if context else 0,
+                            mapped_fraction=context["mapped_fraction"] if context else 0,
                             road_surface_clearance_m=ROAD_CLEARANCE_M),
                     limitations=["Conservative OSM candidate alignment; unmatched and transition stations explicitly retained."
                                  if alignment else "Lightly smoothed GPX horizontal alignment (max 2 m), not OSM-snapped.",
                                  "Road draped on DTM; no bridge, tunnel, camber or engineered road grading.",
-                                 "No vegetation, land-cover or buildings yet.",
+                                 "Mapped context and proxy structures/vegetation; no surveyed height or actual scanned material."
+                                 if context else "No vegetation, land-cover or buildings in this build.",
                                  "Vertical datum inherited from DTM; verify before combining datasets."])
     (out/"manifest.json").write_text(json.dumps(manifest, indent=2, allow_nan=False), encoding="utf-8")
     print(json.dumps(dict(output=str(out), mode=manifest["data_mode"], **manifest["qa"]), indent=2))
@@ -322,6 +335,8 @@ def main():
     dem.add_argument("--synthetic", action="store_true", help="Explicit offline smoke test; never real data.")
     p.add_argument("--osm-align", action="store_true",
                    help="Use baked OSM road candidates (requires npm ci); retain unmatched stations and report bridge/tunnel grade holds.")
+    p.add_argument("--osm-context", action="store_true",
+                   help="Use local baked OSM mapped context, proxy trees/buildings and procedural material textures.")
     p.add_argument("--orthophoto", help="Optional georeferenced RGB GeoTIFF; licensed by the operator.")
     args = p.parse_args()
     try:

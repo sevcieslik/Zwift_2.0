@@ -16,7 +16,7 @@ const supported=new Set(['motorway','trunk','primary','secondary','tertiary','mi
   'unclassified','residential','living_street','service','road','track','path','cycleway','bridleway',
   'motorway_link','trunk_link','primary_link','secondary_link','tertiary_link']);
 function main(){
-  const {bbox}=JSON.parse(fs.readFileSync(0,'utf8'));
+  const {bbox,includeContext=false}=JSON.parse(fs.readFileSync(0,'utf8'));
   if(!Array.isArray(bbox)||bbox.length!==4||!bbox.every(Number.isFinite))
     throw Error('Expected WGS84 bbox [west,south,east,north]');
   const [w,s,e,no]=bbox;
@@ -24,13 +24,29 @@ function main(){
     throw Error('Unsupported or invalid bbox');
   const x0=tileX(w),x1=tileX(e),y0=tileY(no),y1=tileY(s);
   if((x1-x0+1)*(y1-y0+1)>100)throw Error('Pilot adapter limit: 100 tiles');
-  const sources=[],roads=[];
+  const sources=[],roads=[],context=[];
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
     const ref='data/vt/'+z+'/'+x+'/'+y+'.pbf';
     const bytes=fs.readFileSync(path.join(root,ref));
     sources.push({ref,sha256:createHash('sha256').update(bytes).digest('hex')});
     if(!bytes.length)continue;
     const t=new VectorTile(new PbfReader(bytes));
+    if(includeContext){
+      // The vector tile helper groups polygon rings into proper GeoJSON
+      // Polygon/MultiPolygon structures; keep holes and tile ownership.
+      const tileBounds=[x/n*360-180,lat(y+1),(x+1)/n*360-180,lat(y)];
+      for(const kind of ['landcover','landuse','water','waterway','building']){
+        const l=t.layers[kind];
+        if(!l)continue;
+        for(let i=0;i<l.length;i++){
+          const f=l.feature(i);
+          if((kind==='waterway'&&f.type!==2)||(kind!=='waterway'&&f.type!==3))continue;
+          const g=f.toGeoJSON(x,y,z);
+          context.push({id:ref+':'+kind+':'+i,layer:kind,properties:g.properties,
+            geometry:g.geometry,tileBounds});
+        }
+      }
+    }
     const layer=t.layers.transportation;
     if(!layer)continue;
     for(let i=0;i<layer.length;i++){
@@ -45,6 +61,6 @@ function main(){
       }
     }
   }
-  process.stdout.write(JSON.stringify({schema:'svift.osm-road-candidates/0.1',tileSources:sources,roads}));
+  process.stdout.write(JSON.stringify({schema:'svift.osm-road-candidates/0.1',tileSources:sources,roads,...(includeContext?{context}: {})}));
 }
 try{main()}catch(e){console.error('OSM export failed:',e.message);process.exitCode=1;}
