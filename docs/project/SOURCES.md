@@ -40,3 +40,7 @@ No new external art or map source. Original procedural material maps and opaque 
 ## R04e extension
 
 Same SRC-03 baked transportation vectors; exporter now includes tile ownership bounds for road geometries. Geometry from map extent only; explicit unpaved and tunnel lines omitted from asphalt, access restrictions affect matcher not visible roads. Unknown surface/class width is visual approximation. Preserve map feature ids, hashes and grade holds; no inferred links/GPX patch roads. Original non-periodic procedural terrain colour; no new aerial source or imagery, no measured material or species.
+
+## R04f extension
+
+Full route GPX verified Git blob 3e79182dfd6fe297d61dbf4fe8b504616069f35a / SHA256 e99f2db0dc31f6e57fe84d9f36b7bfc4362d4d97ae81460ce6e7d390d8464c49. Existing OSM/DTM sources unchanged, near tiles preflight and actual near/far hashes captured. Explicit tile repair uses existing provider (never overwrites present tiles). Five synthetic-DTM scenes use actual route and retrieved tiles. No new imagery or real full-route DTM evidence.

@@ -1,6 +1,21 @@
 # Next steps — 2026-12-19
 
-## R04e real target validation
+## R04f full-route test — Windows
+
+Stop the previous server with Ctrl+C. From the repo root:
+
+```powershell
+cd C:\Zwift_2.0
+git pull --ff-only
+.\.venv\Scripts\python.exe -m world_builder.route_pack --plan-only
+.\.venv\Scripts\python.exe -m world_builder.route_pack --viewshed 1
+```
+
+If preflight reports missing near tiles, run `node scripts/fill-visual-route-tiles.mjs`, then repeat preflight. This explicitly fetches only missing tiles using the existing map provider. For a short initial build, append `--limit 3`; remove the limit and rerun to resume the full route. Keep the same configuration; generated scenes and index are gitignored. Allow several GB of disk space. A local complete DTM can be given using --dem. No synthetic fallback for a real build. Run `npm start` in a separate PowerShell window; open http://localhost:3000/visual-lab/?full=1&renderer=webgl&quality=medium . The first ready segment can be tested before the rest finish. At km 1/2 test continuous transition; use KM + Jump for later built segments; 30s/segment benchmark at native 1x. Missing scenes block travel rather than silently skipping. Inspect index at public/visual-lab/full-route/index.json for ready/failed/blocked records, seams and asset hashes. On interrupted process rerun same build; remove .build.lock only after verifying no active pack process.
+
+4m shared near grid and one far ring (4.032km extent) are pilot laptop settings. Two rings optional by choosing --viewshed 2 before building; configuration changes need a separate output or archived default directory. Whole-route continuous ride is not a 4h benchmark; use localized 30s/core-segment benchmarks. Scene swaps may still show changes in vegetation, houses and far views. Full real target validation pending.
+
+## Single-section validation (R04f compatible)
 
 From repository root on branch visual-engine-v2, stop the running server with Ctrl+C:
 

@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## R04f — a215af3f1de9a7a9e1267c73bb5bc850186e1b95
+- Resumable full-route pack, 123 padded 1km scenes, shared snapped grid and global chainage, independent mapped roads. Preflight, map-tile repair helper, hashes/status and seam checks.
+- Full-route lab with limited preload, disposal, arbitrary km jump, explicit missing segment state, local benchmarks; single-world preview retained.
+- 40 Python tests PASS, Node tests and dual software streaming smoke PASS; five synthetic-DTM scenes tested. Full real world and target hardware UAT pending.
+
 ## R04e — 65ca81fe8a21b28be4f9ace9804700898d575a3b
 - World asphalt and verge from independent mapped transportation linework; clip tile owners/domain, union footprints, exclude vegetation based on mapped surface. No GPX patch roads. Candidate replay and original data preserved, QA map centreline plus outside-asphalt markers.
 - Non-periodic metre-space domain-warped terrain fields replace sinusoidal checker/stripe, stable across near/far sample coordinates, suppress under-resolved octaves; reduced detail normal intensity.

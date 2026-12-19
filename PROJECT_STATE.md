@@ -2,9 +2,9 @@
 
 - Project: SVIFT Visual Engine V2; repository: sevcieslik/Zwift_2.0.
 - Active branch: visual-engine-v2. Baseline main commit: 5fc104810538c7e4c810be2995b275c636604f99.
-- Latest implementation commit: 65ca81fe8a21b28be4f9ace9804700898d575a3b (R04e). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
+- Latest implementation commit: a215af3f1de9a7a9e1267c73bb5bc850186e1b95 (R04f). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
 - Working method: SVIFT Working Agreement v0.1, published in docs/project/WORKING_AGREEMENT.md.
-- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04e.md.
+- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04f.md.
 - Owner: repository owner. AI role: technical lead, developer and validation assistant. Owner is final visual/UAT/release approver.
 - Target pilot: first 1,000 m of routes/snowdonia-rally.gpx; full route approximately 122.2 km. Real Welsh DTM, EPSG:27700, metres, GLB local X=east, Y=up, Z=south. Ground data and build under public/visual-lab/world are not checked into Git.
 
@@ -41,6 +41,8 @@ R04d: 19 mapped building proxies, 79 schematic exterior window/door panels (+158
 
 R04e: owner identifies initial GPX loop painted as asphalt and terrain checker/stripe pattern. Independent mapped road network (14 lines, 2524.95m in near extent, 6961 road triangles) replaces GPX-derived asphalt when map flags enabled; GPX and candidate replay preserved. Six candidate stations outside assumed proxy asphalt, all at 0–24m. Continuous domain-warped terrain art shared by near/far rasters. 33 executed Python PASS, two full-GPX skips; JS and software browser smoke PASS. Real target UAT pending.
 
-Immediate work: real R04e survey QA first 0–30m (green mapped road, orange raw GPX, cyan replay); confirm no artificial asphalt loop; inspect ~196m and 531/800m terrain from ride view. Preserve raw GPX. Separate route start/lead-in cleanup and routable topology/grade are future work, not silently inferred. Native WebGL medium 30s/full-km benchmarks; lighting/water/stone walls remain. R07 player relative cameras only; no merge/release.
+R04f: complete 122.200402 km GPX plan, 123 overlapping 1 km core scenes, fixed 4m aligned near DTM, original mapped road pipeline; resumable fingerprints and atomically published index. Bounded active plus next scene, global chainage, arbitrary km jump, explicit unavailable segments. Five synthetic-DTM scenes built with actual map tiles (1–3, 62, 123), 4.200 km ready; seam sample delta 0m at 1/2km on fixture. 40 Python tests PASS, Node regressions and both software renderers PASS streaming/blocked recovery. Full real build, target FPS and visual transitions not yet verified.
+
+Immediate work: run real route_pack on Windows (preflight, build first three if desired, then resume all); test automatic scene transitions, arbitrary chainage, towns and foliage/terrain continuity. Single-section lab remains available. No merge/release. See NEXT_STEPS and R04f checkpoint.
 
 GS01 deferred at owner's direction. Potential distant backdrop experiment only; no integration, no new dependency, no engine replacement. [Reference experiment](docs/experiments/GS01_gaussian_splatting_reference.md).
