@@ -1,15 +1,17 @@
 # Current project state — 2026-12-19
 
-**R04h current gate:** existing R04g packs remain valid; playable solo and runtime materials implemented and tested offline. Real browser/hardware, multiplayer integration and user UAT pending. No DTM rebuild for this version.
+**R04i current gate: unified SVIFT game candidate**, new R04g world with R04h runtime materials in existing multiplayer game. Engineering regression PASS; actual browser/Windows GPU, trainer, multi-client, activity export and user acceptance NOT VERIFIED. No world rebuild required.
 
-- Project: SVIFT Visual Engine V2; repository: sevcieslik/Zwift_2.0.
-- Active branch: visual-engine-v2. Baseline main commit: 5fc104810538c7e4c810be2995b275c636604f99.
-- Latest implementation commit: c3f680438818191ddb1a95c547c34739243898eb (R04h renderer / R04g world); documentation checkpoint separate.
-- Working method: SVIFT Working Agreement v0.1, published in docs/project/WORKING_AGREEMENT.md.
-- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04h.md.
-- Owner: repository owner. AI role: technical lead, developer and validation assistant. Owner is final visual/UAT/release approver.
-- Target pilot: first 1,000 m of routes/snowdonia-rally.gpx; full route approximately 122.2 km. Real Welsh DTM, EPSG:27700, metres, GLB local X=east, Y=up, Z=south. Ground data and build under public/visual-lab/world are not checked into Git.
+- Repository: sevcieslik/Zwift_2.0; branch visual-engine-v2. Main unchanged.
+- Implementation: 49cf3cc0536c35afb0df97bad785e2025c527fa8
+- Checkpoint: docs/checkpoints/2026-12-19_R04i.md
+- Entry: http://localhost:3000/ — select Snowdonia Rally in the original lobby. Other routes and explicit `/?legacy=1` retain compatibility renderer. Visual Lab is QA only; former ride=1 link redirects.
+- Authoritative room/recording/HUD/physics chainage remains 121658.9 m; R04g visuals 122200.40206054566 m. Source-vertex mapping with GPX hash validation and newline-only variants. Do not confuse mapping compression error with navigation accuracy.
+- Existing panels, test manual power/time acceleration/km jump/sprint/bots, profiles, HUD, minimap, trainer, HR, voice, and GPX/TCX code retained. Four camera views, Q/E shoulder look, silent 3× FTP focus after 3s. WebGL reference for unified engine; WebGPU remains diagnostic in QA.
+- Stream one active + one next segment; no synthetic/blank terrain fallback. Missing segments pause play until ready; exit available. Restore exact R04g pack configuration when resuming.
+- Working agreement: docs/project/WORKING_AGREEMENT.md. Owner is final visual/UAT/release approver.
 
+## Historical stage ledger (R04h and earlier)
 | Stage | Technical state | Owner acceptance |
 |---|---|---|
 | Original game audit | COMPLETE; reuse candidates identified | Direction agreed, not a release approval |

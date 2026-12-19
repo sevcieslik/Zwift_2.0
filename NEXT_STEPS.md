@@ -1,5 +1,24 @@
 # Next steps — 2026-12-19
 
+## R04i — one game, no terrain rebuild
+
+Stop the running npm server (Ctrl+C), then:
+```powershell
+cd C:\Zwift_2.0
+git pull --ff-only
+npm start
+```
+
+Open http://localhost:3000/ and Ctrl+F5. Select profile and Snowdonia Rally, join/create room. Enable the existing test mode. Manual power, ×1/2/5/20 time, km jump and 8-second sprint stay exposed. Test km 0.35, 0.53, 0.95→1.05, 2.412 (if ready), four cameras C / selector, hold Q/E, 3× FTP sprint with no title, quality change, pause, finish/save/export. Test group with two clients/bots, trainer and HR if available; check GPU/FPS. Distances in game are original gameplay metres, not exact Visual Lab km. Do not accept gameplay as production until those UAT checks pass.
+
+Do not regenerate already-ready R04g scenes. If more scenes are needed, run original command/config in separate PowerShell:
+```powershell
+.\.venv\Scripts\python.exe -m world_builder.route_pack --viewshed 1
+```
+Keep previous --dem/config if used; missing near tiles: use existing tile fill helper then resume. Loading pauses on missing scene, or use Return to menu.
+Visual QA: http://localhost:3000/visual-lab/?full=1&renderer=webgl&quality=medium . Compatibility recovery: http://localhost:3000/?legacy=1 . Do not merge main. 
+
+## R04h and earlier (historical instructions)
 ## R04h current handover — NO rebuild for this release
 
 ```powershell

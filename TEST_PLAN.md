@@ -119,3 +119,9 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 ## R04h
 - 44 Python tests PASS; four Node regression scripts PASS including pilot art/cache, pack compatibility, power/grade, stale input and focus gate. Syntax PASS.
 - Owner R04g real screenshot: 58 FPS instantaneous, 191ms load; not R04h benchmark. R04h real browser, trainer, resistance, camera and FPS UAT NOT VERIFIED. Test manual start/stop, Focus 3× actual configured FTP for 3s (manual input), no label, cameras and scene transitions while route generation resumes.
+
+## R04i
+- T-44 PASS local: 44 Python tests; 5 Node regression scripts (lab/quality/stream/pilot/pack-game) including GPX hash, endpoint/monotonic chainage, left lane guard and simulated actual adapter preload, blocked missing segment, throttled retry, four views, retained test control IDs. JS syntax checks PASS. Node module type warning only.
+- T-45 NOT VERIFIED: real Windows WebGL main game and target GPU FPS, first scene start, test panel, user-selected quality, skip across 1/2km boundaries, random jump to ready/missing segment, return to menu, focus/cameras. No Chromium binary available in hosted session.
+- T-46 NOT VERIFIED: room with two clients/bots, shared position, pacing/drafting, race results, trainer/HR/voice, safe disconnect, GPX/TCX record/export. Check same authoritative room chainage and no recording in test mode.
+- T-47 NOT VERIFIED: full actual route generation and all scene seams; existing R04g build artifacts unchanged.

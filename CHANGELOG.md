@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## R04i — 49cf3cc0536c35afb0df97bad785e2025c527fa8
+- Unified existing multiplayer game/HUD/test controls with streamed R04g geometry and R04h runtime materials; source-vertex chainage bridge protects legacy gameplay distance.
+- Four cameras, shoulder look, 3× FTP silent focus, bounded scene preload, and explicit missing-segment pause/exit. Visual Lab remains QA. Existing world files untouched.
+- 44 Python + 5 Node regression suites PASS; real browser, multiplayer, trainer, export, visual/FPS UAT held.
+
 ## R04h — c3f680438818191ddb1a95c547c34739243898eb
 - Separate art version from immutable R04g pack; runtime original material/sky/slope tint refinements without regeneration.
 - Playable solo mode: existing trainer, physics, rider, four view presets, over-shoulder look, CSV; fixed 3× FTP focus and no focus label in legacy/new play. QA kept.

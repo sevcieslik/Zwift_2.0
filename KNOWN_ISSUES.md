@@ -60,3 +60,10 @@
 - Runtime visual art from original deterministic patterns, not scanned. Browser/hardware unavailable for R04h render validation; first page material creation adds CPU cost; benchmark target hardware.
 - Solo is an isolated playable pilot, no multiplayer, voice or GPX/TCX upload. CSV test export only. DTM-derived grade approximate; trainer actual resistance and dropout behavior require UAT. WebGPU uses focus vignette/camera fallback, not original WebGL composer.
 - Existing R04g world remains compatible; incomplete routes block at missing scene, can continue after readiness.
+
+## R04i holds
+- Integration candidate only; no actual browser or hardware UAT. On Snowdonia, existing server GPX/OSM profile remains authoritative (not DTM grade); lane offset is illustrative, not verified navigable route, lead-in and unresolved replay still separate.
+- Legacy dynamic weather/sky and original rider model are reused; art parity to standalone R04h not measured. WebGL only in unified entry. QA WebGPU stays available.
+- Partial packs block driving into missing chunks. One spare is prepared; asset load/upload may cause pauses, full-route scene boundary visibility, trees, memory and FPS must be measured. No world generation needed for this code update.
+- Other routes use legacy compatibility; only Snowdonia has generated new world. Explicit /?legacy=1 recovery. No automatic legacy fallback or synthetic substitution.
+- The R04h standalone solo is superseded by R04i unified entry; earlier holds retained as history.
