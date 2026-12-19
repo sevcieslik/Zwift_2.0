@@ -10,7 +10,7 @@ from shapely.ops import transform
 
 from world_builder.build import route_section,sample_surface
 from world_builder.context import (CODE, collect, paint_map, building_meshes,
-                                   woodland_instances, build_context, category)
+                                   woodland_instances, build_context, category, paint_wood_types, source_wood_type, WOOD_TYPE)
 from world_builder.osm_alignment import extract_bbox
 
 CRS_BNG=CRS.from_epsg(27700)
@@ -91,6 +91,34 @@ class ContextTests(unittest.TestCase):
         capped=woodland_instances(*args,max_trees=100)
         self.assertEqual(capped,rows[:100])
         self.assertEqual(woodland_instances(np.full_like(labels,CODE["grass"]),*args[1:]),[])
+
+    def test_explicit_wood_types_and_unknown_fallback(self):
+        data=options(feature(box(0,0,100,100),"landcover",{"class":"wood","subclass":"forest"}),
+                     feature(box(0,0,45,100),"landcover",{"class":"wood","leaf_type":"needleleaved"}),
+                     feature(box(35,0,75,100),"landcover",{"class":"wood","leaf_type":"broadleaved"}),
+                     feature(box(0,0,5,100),"water",{"class":"lake"}))
+        merged,_,stats=collect(data,CRS_BNG,WEST,NORTH,SPAN)
+        labels=paint_map(merged,SPAN,100)
+        types=paint_wood_types(merged,labels,SPAN)
+        self.assertEqual(source_wood_type({"subclass":"forest"}),"unknown")
+        self.assertEqual(pixel(types,15,50),WOOD_TYPE["needleleaf"])
+        self.assertEqual(pixel(types,40,50),WOOD_TYPE["mixed"])
+        self.assertEqual(pixel(types,60,50),WOOD_TYPE["broadleaf"])
+        self.assertEqual(pixel(types,85,50),WOOD_TYPE["unknown"])
+        self.assertEqual(pixel(types,2,50),0)
+        route=np.array([[0.,50.],[100.,50.]])
+        args=(labels,SPAN,route,4.6,np.zeros((101,101)),1.,sample_surface,[])
+        a=woodland_instances(*args,wood_types=types)
+        b=woodland_instances(*args)
+        self.assertEqual([r[:5] for r in a],[r[:5] for r in b])
+        self.assertEqual(a,woodland_instances(*args,wood_types=types))
+        conifers=0;leaves=0
+        for x,y,z,h,r,variant in a:
+            t=pixel(types,x,z)
+            if t==WOOD_TYPE["needleleaf"]:self.assertGreaterEqual(variant,3);conifers+=1
+            if t==WOOD_TYPE["broadleaf"]:self.assertLess(variant,3);leaves+=1
+        self.assertGreater(conifers,0);self.assertGreater(leaves,0)
+        self.assertTrue(any(r[5]>=3 for r in b));self.assertTrue(any(r[5]<3 for r in b))
 
     def test_building_extrusion_and_roof_hole(self):
         poly=Polygon([(10,10),(40,10),(40,40),(10,40)],holes=[[(20,20),(30,20),(30,30),(20,30)]])

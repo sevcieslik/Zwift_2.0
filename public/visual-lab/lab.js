@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const mode = params.get('renderer') === 'webgpu' ? 'webgpu' : 'webgl';
 const profile=settings(params),scale=profile.scale;
-const buildVersion = 'R04b';
+const buildVersion = 'R04c';
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10000);
 let debugGroup, sky, proxyTriangles=0, grassTriangles=0, survey = false, sun, shadowCell='';
@@ -27,6 +27,7 @@ const result = (label, values) => {
     renderSize: [renderer.domElement.width, renderer.domElement.height],
     worldQA: manifest.qa, contextEnabled: Boolean(manifest.context), vegetationProxyTriangles: proxyTriangles, groundCoverTriangles: grassTriangles,
     benchmarkSeconds:benchSeconds, benchmarkEndM:distance, shadows, quality:profile.quality, layers:profile.layers,
+    treeTypes:manifest.context?.tree_types||{}, treeTypeSource:manifest.context?.tree_type_source_counts||{},
     treeCountsByTier:contextStats?.treeCounts||{}, treeTrianglesByTier:contextStats?.treeTiers||{},
     activeGrassTriangles:summary(benchStats.map(a=>a.grass)), activeTreeTriangles:summary(benchStats.map(a=>a.trees)), rendererReportedDrawCalls:summary(benchStats.map(a=>a.calls)),
     rendererReportedTriangles:summary(benchStats.map(a=>a.tris)),
@@ -145,7 +146,7 @@ async function init(){
     sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
   }
   loadMs=performance.now()-startLoad;
-  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · R04b woodland + atmosphere';
+  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · R04c mixed woodland + atmosphere';
   $('msg').textContent+=' | '+mode+' | '+profile.quality+' | '+Math.round(loadMs)+' ms load';
   if(manifest.alignment){
     const a=manifest.alignment;
@@ -153,6 +154,7 @@ async function init(){
   }else $('msg').textContent+=' | GPX only';
   if(manifest.context){$('msg').textContent+=' | '+manifest.context.tree_proxies+' tree / '+manifest.context.building_proxies+' building proxies';$('attribution').hidden=false;}
 
+  if(manifest.context?.tree_types)$('msg').textContent+=' | broadleaf '+manifest.context.tree_types.broadleaf+' / conifer '+manifest.context.tree_types.conifer+' (visual proxies)';
   if(manifest.context)$('msg').textContent+=' | '+manifest.context.ground_cover_proxies+' tufts | lake candidates '+manifest.qa.lake_candidates;
   if(manifest.viewshed?.length)$('msg').textContent+=' | '+(manifest.qa.viewshed_extent_m/1000).toFixed(1)+' km viewshed';
   $('quality').value=profile.quality;
@@ -166,11 +168,11 @@ async function init(){
   $('seek').max=manifest.section.length_m;
   $('play').disabled=$('reset').disabled=$('seek').disabled=$('bench').disabled=$('benchFull').disabled=$('qa').disabled=$('survey').disabled=false;
   $('qa').onclick=()=>{dirty=true;debugGroup.visible=!debugGroup.visible;$('qa').textContent=debugGroup.visible?'Hide QA':'Alignment QA';$('legend').hidden=!debugGroup.visible;};
-  $('survey').onclick=()=>{dirty=true;survey=!survey;running=false;$('survey').textContent=survey?'Ride view':'Survey view';};
+  $('survey').onclick=()=>{dirty=true;survey=!survey;running=false;$('survey').textContent=survey?'Ride view':'Survey view (QA)';};
   $('play').onclick=()=>{dirty=true;running=!running;};
   $('reset').onclick=()=>{distance=0;running=true;};
   $('seek').oninput=e=>{dirty=true;distance=Number(e.target.value);running=false;};
-  const startBench=seconds=>{benchSeconds=seconds;survey=false;debugGroup.visible=false;$('legend').hidden=true;$('qa').textContent='Alignment QA';$('survey').textContent='Survey view';distance=0;running=true;frames=[];benchStats=[];benchmark=performance.now();last=benchmark;setBenchControls(true);};
+  const startBench=seconds=>{benchSeconds=seconds;survey=false;debugGroup.visible=false;$('legend').hidden=true;$('qa').textContent='Alignment QA';$('survey').textContent='Survey view (QA)';distance=0;running=true;frames=[];benchStats=[];benchmark=performance.now();last=benchmark;setBenchControls(true);};
   $('bench').onclick=()=>startBench(30);$('benchFull').onclick=()=>startBench(manifest.section.length_m/speed);
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&benchmark){benchmark=null;frames=[];setBenchControls(false);$('msg').textContent+=' | benchmark cancelled (tab hidden)';}});
   renderer.setAnimationLoop(frame);

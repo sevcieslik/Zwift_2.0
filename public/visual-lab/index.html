@@ -16,7 +16,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#20282c;color:#eee;font:14px system-ui}canvas{display:block;width:100vw;height:100vh}#panel{position:absolute;top:12px;left:12px;max-width:min(510px,calc(100vw - 24px));padding:14px;background:#172027e8;border:1px solid #68727b;border-radius:8px}h1{font-size:16px;margin:0 0 8px}p{margin:6px 0}button,input{margin:5px 3px}button{padding:6px 10px}#msg{white-space:pre-wrap;max-width:500px}#seek{width:min(320px,70vw)}
 </style></head><body>
-<canvas id="view"></canvas><div id="panel"><h1>SVIFT / Snowdonia Visual Lab R04b</h1>
+<canvas id="view"></canvas><div id="panel"><h1>SVIFT / Snowdonia Visual Lab R04c</h1>
 <p id="msg">Loading…</p>
 <p><label>Quality <select id="quality" disabled><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label> <span id="profileInfo"></span></p>
 <details><summary>Layer profiling</summary><p>
@@ -27,7 +27,7 @@
 <label><input id="layer-lake" type="checkbox" disabled> Lake plane</label>
 </p><p>Diagnostic only: far terrain/lake toggle hides geometry, not source data. Reload resets ride.</p></details><p><button id="play" disabled>Play / pause</button><button id="reset" disabled>Restart</button>
 <button id="bench" disabled>30 s benchmark</button><button id="benchFull" disabled>Full route benchmark</button>
-<button id="qa" disabled>Alignment QA</button><button id="survey" disabled>Survey view</button></p>
+<button id="qa" disabled>Alignment QA</button><button id="survey" disabled>Survey view (QA)</button></p>
 <p><input id="seek" type="range" min="0" max="1000" value="0" disabled></p>
 <p id="legend" hidden>Orange: original GPX · Cyan: candidate alignment · Yellow: unresolved/transition · Red: mapped grade hold</p><p id="stats"></p><p id="resolution"></p><p id="attribution" hidden>Map data: © <a style="color:#b9d6ff" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · OpenMapTiles / OpenFreeMap. Visual proxies.</p><p><a style="color:#b9d6ff" href="?renderer=webgl">WebGL</a> · <a style="color:#b9d6ff" href="?renderer=webgpu">WebGPU</a></p><p>Stress test: <a style="color:#b9d6ff" href="?renderer=webgl&scale=2">WebGL 2×</a> · <a style="color:#b9d6ff" href="?renderer=webgpu&scale=2">WebGPU 2×</a></p></div>
 <script type="module" src="./lab.js"></script></body></html>

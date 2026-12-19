@@ -1,4 +1,4 @@
-// R04b: generated original foliage and surfaces; not photogrammetry or a surveyed asset inventory.
+// R04c: generated original foliage and surfaces; not photogrammetry or a surveyed asset inventory.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { corridorTier, cellDistanceSquared, cameraTier } from './quality.mjs';
@@ -50,6 +50,32 @@ function treePrototype(variant,high){
   }
   return {wood:merge(wood),leaves:merge(leaves)};
 }
+function coniferPrototype(variant,high){
+  const rng=random(9272+variant*317),wood=[],leaves=[];
+  const lean=(rng()-.5)*.035;
+  wood.push(limb([0,0,0],[lean,.98,0],.016,.002,0x6b5845));
+  const whorls=high?10:6, spread=variant===3?.29:.21;
+  for(let i=0;i<whorls;i++){
+    const y=.19+i*.72/(whorls-1),radius=spread*Math.pow(1-(y-.19)/.86,.88);
+    const num=high?4:3,phase=i*2.399963;
+    for(let k=0;k<num;k++){
+      const a=phase+k*2*Math.PI/num;
+      const dx=Math.cos(a),dz=Math.sin(a),r=radius*(.84+rng()*.23);
+      const end=[lean*y+dx*r,y-.046,dz*r];
+      if(high&&i%2===0)wood.push(limb([lean*y,y,0],end,.004,.001,0x6a5a46));
+      // Overlapping tapered radial boughs, not stacked opaque cones.
+      const p=new THREE.PlaneGeometry(r*1.68,Math.max(.045,r*.68));
+      p.rotateX(-.42);p.rotateY(-a);p.translate(lean*y+dx*r*.57,y-.025,dz*r*.57);
+      leaves.push(tint(p,variant===3?0xd4e0cf:0xc9ddd1,.13));
+    }
+  }
+  // A small cross of upright sprays closes the tip.
+  for(let i=0;i<2;i++){
+    const p=new THREE.PlaneGeometry(.09,.19);p.rotateY(i*Math.PI/2);
+    p.translate(lean,.935,0);leaves.push(tint(p,0xe0eadb,.08));
+  }
+  return {wood:merge(wood),leaves:merge(leaves)};
+}
 function instantiate(group,geo,mat,rows,cast=false){
   if(!rows.length)return 0;
   const obj=new THREE.Object3D(),mesh=new THREE.InstancedMesh(geo,mat,rows.length);
@@ -64,16 +90,18 @@ function instantiate(group,geo,mat,rows,cast=false){
 function distantPrototype(variant){
   const parts=[];
   for(let i=0;i<2;i++){
-    const p=new THREE.PlaneGeometry(variant===2?.62:.88,1);
+    const p=new THREE.PlaneGeometry(variant>=3?(variant===3?.68:.49):variant===2?.62:.88,1);
     p.translate(0,.5,0);p.rotateY(i*Math.PI/2);parts.push(tint(p,0xe0e5d7,.08));
   }
   return merge(parts);
 }
-export function makeWoodland(context,foliage,impostor,route,profile){
+export function makeWoodland(context,foliage,impostor,needle,coniferImpostor,route,profile){
   const group=new THREE.Group();group.name='Mapped woodland LOD';
   const bark=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95});
   const leaf=new THREE.MeshStandardMaterial({map:foliage,alphaTest:.36,side:THREE.DoubleSide,vertexColors:true,roughness:.86});
   const distant=new THREE.MeshStandardMaterial({map:impostor,alphaTest:.46,side:THREE.DoubleSide,vertexColors:true,roughness:.96});
+  const needleMat=new THREE.MeshStandardMaterial({map:needle,alphaTest:.34,side:THREE.DoubleSide,vertexColors:true,roughness:.93});
+  const coniferDistant=new THREE.MeshStandardMaterial({map:coniferImpostor,alphaTest:.46,side:THREE.DoubleSide,vertexColors:true,roughness:.96});
   const bins=new Map(),protos=new Map(),counts={near:0,mid:0,far:0},trianglesByTier={near:0,mid:0,far:0},cells=[];
   for(const r of context.trees){
     let ds=Infinity;for(const p of route)ds=Math.min(ds,(p[0]-r[0])**2+(p[2]-r[2])**2);
@@ -85,13 +113,13 @@ export function makeWoodland(context,foliage,impostor,route,profile){
   for(const {tier,variant,x,z,size,rows} of bins.values()){
     const levels={},choices=tier==='near'?['near','mid','far']:tier==='mid'?['mid','far']:['far'];
     for(const level of choices){
-      const key=level+'/'+variant,sub=new THREE.Group();
-      if(!protos.has(key))protos.set(key,level==='far'?distantPrototype(variant):treePrototype(variant,level==='near'));
+      const key=level+'/'+variant,sub=new THREE.Group(),conifer=variant>=3;
+      if(!protos.has(key))protos.set(key,level==='far'?distantPrototype(variant):conifer?coniferPrototype(variant,level==='near'):treePrototype(variant,level==='near'));
       const g=protos.get(key);let triangles;
-      if(level==='far')triangles=instantiate(sub,g,distant,rows,false);
+      if(level==='far')triangles=instantiate(sub,g,conifer?coniferDistant:distant,rows,false);
       else{
         triangles=instantiate(sub,g.wood,bark,rows,level==='near');
-        triangles+=instantiate(sub,g.leaves,leaf,rows,level==='near');
+        triangles+=instantiate(sub,g.leaves,conifer?needleMat:leaf,rows,level==='near');
       }
       sub.visible=level===tier;group.add(sub);levels[level]={sub,triangles};
       if(level===tier)trianglesByTier[tier]+=triangles;
@@ -168,15 +196,15 @@ export async function applyContext(scene,root,manifest,profile){
     if(o.isMesh&&far.has(o.name)){o.visible=profile.layers.far;o.material.color.set(0xffffff);o.material.map=far.get(o.name);o.material.needsUpdate=true;}
   });
   if(!context)return {treeTriangles:0,grassTriangles:0,treeTiers:{},treeCounts:{},update:()=>({grass:0,trees:0})};
-  const [ground,roughness,detail,road,roadNormal,verge,vergeNormal,waterNormal,foliage,impostor]=await Promise.all([
+  const [ground,roughness,detail,road,roadNormal,verge,vergeNormal,waterNormal,foliage,impostor,needle,coniferImpostor]=await Promise.all([
     tex(manifest.files.orthophoto||'terrain-color.jpg',THREE.SRGBColorSpace),
     tex('terrain-roughness.png',THREE.NoColorSpace),tex('terrain-detail-normal.png',THREE.NoColorSpace,span/2),
     tex('road-color.png',THREE.SRGBColorSpace,4),tex('road-normal.png',THREE.NoColorSpace,4),
     tex('verge-color.png',THREE.SRGBColorSpace,4),tex('verge-normal.png',THREE.NoColorSpace,4),
-    tex('water-normal.png',THREE.NoColorSpace,1),tex('foliage.png',THREE.SRGBColorSpace),tex('tree-impostor.png',THREE.SRGBColorSpace)
+    tex('water-normal.png',THREE.NoColorSpace,1),tex('foliage.png',THREE.SRGBColorSpace),tex('tree-impostor.png',THREE.SRGBColorSpace),tex('needle-foliage.png',THREE.SRGBColorSpace),tex('conifer-impostor.png',THREE.SRGBColorSpace)
   ]);
   // glTF UV convention applies to generated ground maps; PlaneGeometry foliage convention is conventional.
-  for(const t of [foliage,impostor]){t.flipY=true;t.needsUpdate=true;}
+  for(const t of [foliage,impostor,needle,coniferImpostor]){t.flipY=true;t.needsUpdate=true;}
   root.traverse(o=>{
     if(!o.isMesh)return;
     if(o.name==='Terrain'){
@@ -194,7 +222,7 @@ export async function applyContext(scene,root,manifest,profile){
     }else if(o.name.startsWith('Buildings')){o.castShadow=true;o.receiveShadow=true;}
     o.material.needsUpdate=true;
   });
-  const trees=makeWoodland({...context,trees:profile.layers.trees?context.trees:[]},foliage,impostor,manifest.route.xyz,profile);scene.add(trees.group);
+  const trees=makeWoodland({...context,trees:profile.layers.trees?context.trees:[]},foliage,impostor,needle,coniferImpostor,manifest.route.xyz,profile);scene.add(trees.group);
   const grass=makeGroundCover(profile.layers.grass?(context.ground_cover||[]):[],profile);scene.add(grass.group);
   return {treeTriangles:trees.triangles,grassTriangles:grass.triangles,treeTiers:trees.trianglesByTier,treeCounts:trees.counts,update:(p,s)=>({grass:grass.update(p,s),trees:trees.update(p,s)})};
 }

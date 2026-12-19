@@ -61,6 +61,39 @@ def category(f):
         if c=="grass":return {"heath":"heath","scrub":"scrub"}.get(sub,"grass")
     return None
 
+WOOD_TYPE={"unknown":0,"broadleaf":1,"needleleaf":2,"mixed":3}
+
+def source_wood_type(properties):
+    """Only explicit leaf-type metadata qualifies; forest/wood alone does not."""
+    aliases={"broadleaved":"broadleaf","broadleaf":"broadleaf",
+             "needleleaved":"needleleaf","needleleaf":"needleleaf","coniferous":"needleleaf",
+             "mixed":"mixed"}
+    v=properties.get("leaf_type",properties.get("subclass",""))
+    return aliases.get(str(v).lower(),"unknown")
+
+def paint_wood_types(merged,labels,span):
+    # Independent bit mask: conflicting explicit labels become mixed, not last-writer-wins.
+    mask=np.zeros_like(labels)
+    for kind,bit in (("broadleaf",1),("needleleaf",2),("mixed",3)):
+        geom=merged.get("wood_type_"+kind)
+        if geom is not None and not geom.is_empty:
+            layer=rasterize([(geom,bit)],out_shape=labels.shape,
+                            transform=Affine(span/labels.shape[1],0,0,0,span/labels.shape[0],0),
+                            fill=0,dtype="uint8")
+            mask|=layer
+    mask[labels!=CODE["woods"]]=0
+    return mask
+
+def tree_variant(x,z,base,wood_type):
+    """Stable proxy mix in untyped wood; spatial patches rather than alternating trees."""
+    if wood_type==WOOD_TYPE["broadleaf"]:return int(base)
+    if wood_type==WOOD_TYPE["needleleaf"]:return 3+int(base)%2
+    # Coherent patches around 50–100m wide, not an actual species map.
+    patch=np.sin(x/47+np.sin(z/93))*np.cos(z/61-np.sin(x/82))
+    probability=.50 if wood_type==WOOD_TYPE["mixed"] else (.78 if patch>0.06 else .20)
+    u=np.sin(x*12.9898+z*78.233)*43758.5453
+    return 3+int(base)%2 if (u-np.floor(u))<probability else int(base)
+
 def collect(options, crs, west, north, span):
     """Clip tile buffers to owner tile extent before reprojection; preserve rings."""
     to_xy=Transformer.from_crs(4326,crs,always_xy=True)
@@ -96,6 +129,9 @@ def collect(options, crs, west, north, span):
             grouped[c].extend(line_parts(g));stats["waterway_features"]+=1
         else:
             grouped[c].extend(polygon_parts(g));stats[c+"_features"]+=1
+            if c=="woods":
+                typ=source_wood_type(f["properties"]);stats["woods_type_"+typ]+=1
+                if typ!="unknown":grouped["wood_type_"+typ].extend(polygon_parts(g))
     merged={}
     for c,parts in grouped.items():
         if not parts:continue
@@ -185,6 +221,7 @@ def detail_maps(out,size=512):
     normal(ripple,"water-normal.png",.55)
     foliage_texture(out)
     tree_impostor_texture(out)
+    conifer_textures(out)
 
 def foliage_texture(out,size=512):
     """Original approximately leaf-shaped RGBA cluster image, not a scan."""
@@ -222,6 +259,44 @@ def tree_impostor_texture(out,size=512):
             c=tuple(int(v) for v in np.clip(np.array([65,94,51])+shade,0,255))+(255,)
             d.ellipse((x-rx,yy-ry,x+rx,yy+ry),fill=c)
     im.save(out/"tree-impostor.png")
+
+def conifer_textures(out,size=512):
+    """Original alpha-cut spruce-like spray and tapered distant silhouette."""
+    from PIL import ImageDraw
+    rng=np.random.default_rng(4572)
+    # A layered fan of fine evergreen sprays, not broad leaf polygons.
+    im=Image.new("RGBA",(size,size));d=ImageDraw.Draw(im)
+    for k in range(650):
+        a=rng.uniform(0,2*np.pi);r=np.sqrt(rng.random())*size*.43
+        x=size/2+r*np.cos(a);y=size/2+r*np.sin(a)*.62
+        angle=rng.uniform(-np.pi,np.pi);dx,dy=np.cos(angle),np.sin(angle)
+        length=rng.uniform(17,45);shade=rng.uniform(-18,22)
+        col=tuple(int(v) for v in np.clip(np.array([53,84,53])+shade,0,255))+(255,)
+        d.line((x-dx*length/2,y-dy*length/2,x+dx*length/2,y+dy*length/2),fill=col,width=3)
+        for j in range(8):
+            t=(j-3.5)/8;xx=x+dx*length*t;yy=y+dy*length*t
+            for side in (-1,1):
+                w=rng.uniform(7,15)
+                d.line((xx,yy,xx+dx*w*.48-dy*side*w,yy+dy*w*.48+dx*side*w),fill=col,width=2)
+    im.save(out/"needle-foliage.png")
+    im=Image.new("RGBA",(size,size));d=ImageDraw.Draw(im)
+    d.polygon([(size*.476,size),(size*.526,size),(size*.508,size*.18),(size*.492,size*.18)],fill=(75,64,48,255))
+    # Low-to-high tapered, serrated whorls. The sprite is still a visual proxy.
+    for k in range(10):
+        y=.82-k*.076;w=.37*(1-k/10)**.9
+        pts=[(.5,y-.16)]
+        for j in range(7):
+            t=j/6
+            pts.append((.5-w*t,y-.10*(1-t)+rng.uniform(-.018,.018)))
+            pts.append((.5-w*t*.83,y-.04*(1-t)+rng.uniform(-.01,.02)))
+        pts.append((.5,y+.045))
+        for j in range(6,-1,-1):
+            t=j/6
+            pts.append((.5+w*t*.86,y-.04*(1-t)+rng.uniform(-.012,.02)))
+            pts.append((.5+w*t,y-.10*(1-t)+rng.uniform(-.018,.018)))
+        c=tuple(int(v) for v in np.clip(np.array([46,77,49])+k*1.2,0,255))+(255,)
+        d.polygon([(int(x*size),int(yy*size)) for x,yy in pts],fill=c)
+    im.save(out/"conifer-impostor.png")
 
 def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,limit=20000):
     """Restrict deterministic grass tufts to near-road non-water, non-building pixels."""
@@ -327,7 +402,7 @@ def building_meshes(footprints, heights, step, sample_surface):
 
 WOODLAND_BANDS=((0,70,4.2),(70,180,7.4),(180,520,12.5))
 
-def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,max_trees=4200):
+def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,max_trees=4200,wood_types=None):
     """Mapped wood only; close canopy density, increasingly coarse distant proxies."""
     rng=np.random.default_rng(28817);size=labels.shape[0]
     if not np.any(labels==CODE["woods"]):return []
@@ -354,6 +429,9 @@ def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,
         h=rng.uniform(11.,20.,len(points));rot=rng.uniform(0,2*np.pi,len(points))
         # Coarser distant models represent groups, not individual measured trees.
         variant=rng.integers(0,3,len(points))
+        pix=np.clip(np.floor(np.round(points,3)*size/span).astype(int),0,size-1)
+        typ=wood_types[pix[:,1],pix[:,0]] if wood_types is not None else np.zeros(len(points),np.uint8)
+        variant=[tree_variant(x,z,k,t) for (x,z),k,t in zip(points,variant,typ)]
         for (x,z),v,a,r,k,m in zip(points,y,h,rot,variant,dist):
             rows.append((float(m),[round(float(x),3),round(float(v),3),round(float(z),3),
                          round(float(a),3),round(float(r),4),int(k)]))
@@ -366,22 +444,29 @@ def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_s
     labels=paint_map(merged,span,size)
     save_material_maps(labels,out,span);detail_maps(out)
     meshes,count=building_meshes(footprints,heights,step,sample_surface)
-    trees=woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints)
+    wood_types=paint_wood_types(merged,labels,span)
+    trees=woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,wood_types=wood_types)
+    wood_hist={kind:int(np.count_nonzero((wood_types==value)&(labels==CODE["woods"]))) for kind,value in WOOD_TYPE.items()}
+    proxy_hist={"broadleaf":sum(r[5]<3 for r in trees),"conifer":sum(r[5]>=3 for r in trees)}
+    proxy_source=Counter()
+    for r in trees:
+        x,z=np.clip(np.floor(np.array([r[0],r[2]])*size/span).astype(int),0,size-1)
+        proxy_source[next(k for k,v in WOOD_TYPE.items() if v==wood_types[z,x])]+=1
     ground=ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints)
     from world_builder.water import lake_planes
     water,levels=lake_planes(merged.get("water"),heights,step,route,road_width,synthetic)
     meshes.extend(water)
     # Build enough artefact provenance for later engine comparisons.
-    files=["terrain-color.jpg","terrain-roughness.png","landcover-class.png","terrain-detail-normal.png","road-color.png","road-normal.png","verge-color.png","verge-normal.png","water-normal.png","foliage.png","tree-impostor.png"]
+    files=["terrain-color.jpg","terrain-roughness.png","landcover-class.png","terrain-detail-normal.png","road-color.png","road-normal.png","verge-color.png","verge-normal.png","water-normal.png","foliage.png","tree-impostor.png","needle-foliage.png","conifer-impostor.png"]
     hist=np.bincount(labels.ravel(),minlength=len(CLASSES))
     context={"source":"baked OpenMapTiles / OpenStreetMap","tiles":options["tileSources"],
              "class_ids":CODE,"map_size":size,"class_pixels":{c:int(hist[i]) for c,i in CODE.items()},
              "mapped_fraction":float(1-hist[0]/labels.size),
-             "feature_counts":stats,"building_proxies":count,"tree_proxies":len(trees),"trees":trees,"ground_cover":ground,"ground_cover_proxies":len(ground),"lake_levels":levels,"woodland_bands":[list(b) for b in WOODLAND_BANDS],
+             "feature_counts":stats,"building_proxies":count,"tree_proxies":len(trees),"tree_types":proxy_hist,"wood_type_pixels":wood_hist,"tree_type_source_counts":dict(proxy_source),"trees":trees,"ground_cover":ground,"ground_cover_proxies":len(ground),"lake_levels":levels,"woodland_bands":[list(b) for b in WOODLAND_BANDS],
              "texture_sha256":{f:hashlib.sha256((out/f).read_bytes()).hexdigest() for f in files},
              "limitations":["Mapped horizontal footprint/class only. Unknown cover is generic visual base, not mapped grass.",
                             "Lake planes conditional on flat DTM interior QA; otherwise mapped draped material. Stream width assumed 1.5 m. No surveyed water level or hydraulic model.",
                             "Buildings have simple pitched/flat roof proxies and generalized render_height with 5 m fallback; heights and roof style not surveyed.",
-                            "Woodland trees are deterministic visual proxies inside mapped wood; denser 4.2m / 7.4m / 12.5m spacing by route distance bands; distant proxies approximate groups. Placement, height and species not measured.",
+                            "Woodland trees are deterministic visual proxies inside mapped wood; denser 4.2m / 7.4m / 12.5m spacing by route distance bands; distant proxies approximate groups. Placement, height and species not measured. Explicit leaf_type used where available; untyped woods receive deterministic artistic patch mix, not measured species.",
                             "Original procedural textures and verge/foliage artwork, not scanned PBR assets or aerial photography."]}
     return context,meshes
