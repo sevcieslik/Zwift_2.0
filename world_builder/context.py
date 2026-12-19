@@ -139,6 +139,11 @@ def save_cover_color(labels,path,span,offset_x=0,offset_z=0):
     dry=np.isin(labels,[CODE[k] for k in ("grass","heath","scrub","unknown")])
     fleck=np.maximum(0,np.sin(xx/11+zz/29)*np.sin(zz/8-xx/19))*dry
     rgb+=fleck[...,None]*np.array([18,9,-5],dtype=np.float32)
+    # Broad canopy mottling in mapped woods, including beyond geometry corridor.
+    # Metre-space variation across rings; no invented woodland outside its label.
+    canopy=(.09*np.sin(xx/3.3+np.sin(zz/4.1))*np.cos(zz/3.7)+
+            .06*np.sin(xx/1.9+zz/2.8))*(labels==CODE["woods"])
+    rgb+=canopy[...,None]*np.array([49,58,38],dtype=np.float32)
     Image.fromarray(np.clip(rgb,0,255).astype(np.uint8)).save(path,quality=92,subsampling=0)
 
 def save_material_maps(labels,out,span=None):
@@ -179,6 +184,7 @@ def detail_maps(out,size=512):
     ripple=.5*np.sin(19*x+7*z+1.2*np.sin(5*z))+.3*np.sin(11*x-17*z)+.2*np.cos(29*x+11*z)
     normal(ripple,"water-normal.png",.55)
     foliage_texture(out)
+    tree_impostor_texture(out)
 
 def foliage_texture(out,size=512):
     """Original approximately leaf-shaped RGBA cluster image, not a scan."""
@@ -198,7 +204,26 @@ def foliage_texture(out,size=512):
         if k%3==0:draw.line([pts[0],pts[2]],fill=tuple(np.uint8(np.clip(color*1.13,0,255)))+(255,),width=1)
     im.save(out/"foliage.png")
 
-def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,limit=24000):
+def tree_impostor_texture(out,size=512):
+    """Original distant woodland silhouette: clustered crown and visible trunk."""
+    from PIL import ImageDraw
+    rng=np.random.default_rng(2535)
+    im=Image.new("RGBA",(size,size));d=ImageDraw.Draw(im)
+    d.polygon([(size*.475,size),(size*.53,size),(size*.505,size*.27),
+               (size*.486,size*.27)],fill=(85,70,52,255))
+    # Vertical, irregular overlapping canopy with shaded underside.
+    for level in range(9):
+        y=size*(.76-level*.074);width=size*(.36-.018*level)
+        for k in range(16):
+            x=size*.5+rng.uniform(-width,width)*(.8+.2*rng.random())
+            yy=y+rng.uniform(-.04,.04)*size
+            rx=rng.uniform(.045,.10)*size;ry=rx*rng.uniform(.70,1.15)
+            shade=rng.uniform(-14,19)+level*1.5
+            c=tuple(int(v) for v in np.clip(np.array([65,94,51])+shade,0,255))+(255,)
+            d.ellipse((x-rx,yy-ry,x+rx,yy+ry),fill=c)
+    im.save(out/"tree-impostor.png")
+
+def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,limit=20000):
     """Restrict deterministic grass tufts to near-road non-water, non-building pixels."""
     rng=np.random.default_rng(91243)
     d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(route,axis=0),axis=1))]
@@ -220,6 +245,12 @@ def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surf
         blocked=shapely.union_all([p for p,_ in footprints]).buffer(.5)
         mask&=~shapely.intersects(blocked,shapely.points(pts))
     pts=pts[mask];cl=cl[mask];distance=distance[mask]
+    # Detail is most noticeable within the first few metres of verge. Beyond
+    # that retain an irregular minority; woodland ground uses sparser grass.
+    probability=np.where(distance<road_width/2+5,1.0,np.where(distance<13,.58,.22))
+    probability*=np.where(cl==CODE["woods"],.55,1.)
+    keep=rng.random(len(pts))<probability
+    pts=pts[keep];cl=cl[keep];distance=distance[keep]
     if len(pts)>limit:
         ids=np.argsort(distance*.045+rng.random(len(pts)),kind="stable")[:limit];pts=pts[ids];cl=cl[ids]
     y=sample_surface(heights,pts[:,0],pts[:,1],step)
@@ -227,7 +258,7 @@ def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surf
     dz=sample_surface(heights,pts[:,0],np.minimum(pts[:,1]+.5,span),step)-y
     keep=np.hypot(dx,dz)<.5
     pts=pts[keep];cl=cl[keep];y=y[keep]
-    h=rng.uniform(.13,.38,len(pts));h*=np.where(np.isin(cl,[CODE["heath"],CODE["scrub"]]),1.4,1)
+    h=rng.uniform(.10,.31,len(pts));h*=np.where(np.isin(cl,[CODE["heath"],CODE["scrub"]]),1.4,1)
     a=rng.uniform(0,2*np.pi,len(pts))
     return [[round(float(x),3),round(float(v),3),round(float(z),3),round(float(s),3),round(float(r),4),int(i%3)]
             for i,((x,z),v,s,r) in enumerate(zip(pts,y,h,a))]
@@ -294,39 +325,40 @@ def building_meshes(footprints, heights, step, sample_surface):
             for name,(p,uv,idx) in buckets.items() if p]
     return meshes,count
 
-def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,max_trees=1500):
-    """Deterministic proxy tree placements only inside mapped wooded pixels."""
-    rng=np.random.default_rng(28817);size=labels.shape[0];spacing=8
+WOODLAND_BANDS=((0,70,4.2),(70,180,7.4),(180,520,12.5))
+
+def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,max_trees=4200):
+    """Mapped wood only; close canopy density, increasingly coarse distant proxies."""
+    rng=np.random.default_rng(28817);size=labels.shape[0]
     if not np.any(labels==CODE["woods"]):return []
-    # Candidate positions in metres; jittered coarse grid avoids regular rows.
-    z,x=np.mgrid[4:span:spacing,4:span:spacing]
-    points=np.column_stack([x.ravel(),z.ravel()])+rng.uniform(-3.1,3.1,(x.size,2))
-    points=np.clip(points,0,span-1e-4)
-    ix=np.floor(points[:,0]*size/span).astype(int)
-    iz=np.floor(points[:,1]*size/span).astype(int)
-    points=points[labels[iz,ix]==CODE["woods"]]
-    if not len(points):return []
-    geom=LineString(route);qp=shapely.points(points)
-    dist=shapely.distance(geom,qp)
-    keep=(dist>road_width/2+3)&(dist<=320)
-    if footprints:
-        blocked=shapely.union_all([p for p,_ in footprints]).buffer(2)
-        keep&=~shapely.intersects(blocked,qp)
-    points=points[keep]
-    # Preserve closer trees if capped, rather than random truncation.
-    dist=dist[keep];order=np.argsort(dist,kind="stable")[:max_trees]
-    points=points[order]
-    if not len(points):return []
-    y=sample_surface(heights,points[:,0],points[:,1],step)
-    # Do not plant on extremely steep faces; height and species are proxies.
-    dx=sample_surface(heights,np.clip(points[:,0]+1,0,span),points[:,1],step)-y
-    dz=sample_surface(heights,points[:,0],np.clip(points[:,1]+1,0,span),step)-y
-    keep=np.hypot(dx,dz)<0.85
-    points=points[keep];y=y[keep]
-    heights_proxy=rng.uniform(6.5,13.5,len(points));rot=rng.uniform(0,2*np.pi,len(points))
-    return [[round(float(x),3),round(float(h),3),round(float(z),3),
-             round(float(s),3),round(float(a),4),int(i%3)]
-            for i,((x,z),h,s,a) in enumerate(zip(points,y,heights_proxy,rot))]
+    geom=LineString(route)
+    blocked=shapely.union_all([p for p,_ in footprints]).buffer(2) if footprints else None
+    rows=[]
+    for near,far,spacing in WOODLAND_BANDS:
+        z,x=np.mgrid[spacing/2:span:spacing,spacing/2:span:spacing]
+        points=np.column_stack([x.ravel(),z.ravel()])+rng.uniform(-spacing*.32,spacing*.32,(x.size,2))
+        points=points[np.all((points>=0)&(points<span),axis=1)]
+        pix=np.floor(points*size/span).astype(int)
+        points=points[labels[pix[:,1],pix[:,0]]==CODE["woods"]]
+        if not len(points):continue
+        qp=shapely.points(points);dist=shapely.distance(geom,qp)
+        keep=(dist>road_width/2+3)&(dist>=near)&(dist<far)
+        if blocked is not None:keep&=~shapely.intersects(blocked,qp)
+        points=points[keep];dist=dist[keep]
+        if not len(points):continue
+        y=sample_surface(heights,points[:,0],points[:,1],step)
+        dx=sample_surface(heights,np.minimum(points[:,0]+1,span),points[:,1],step)-y
+        dz=sample_surface(heights,points[:,0],np.minimum(points[:,1]+1,span),step)-y
+        keep=np.hypot(dx,dz)<.85
+        points=points[keep];dist=dist[keep];y=y[keep]
+        h=rng.uniform(11.,20.,len(points));rot=rng.uniform(0,2*np.pi,len(points))
+        # Coarser distant models represent groups, not individual measured trees.
+        variant=rng.integers(0,3,len(points))
+        for (x,z),v,a,r,k,m in zip(points,y,h,rot,variant,dist):
+            rows.append((float(m),[round(float(x),3),round(float(v),3),round(float(z),3),
+                         round(float(a),3),round(float(r),4),int(k)]))
+    rows.sort(key=lambda r:r[0])
+    return [row for _,row in rows[:max_trees]]
 
 def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_surface,options=None,size=2048,synthetic=False):
     options=options if options is not None else extract_bbox(crs,[west,north-span,west+span,north],True)
@@ -340,16 +372,16 @@ def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_s
     water,levels=lake_planes(merged.get("water"),heights,step,route,road_width,synthetic)
     meshes.extend(water)
     # Build enough artefact provenance for later engine comparisons.
-    files=["terrain-color.jpg","terrain-roughness.png","landcover-class.png","terrain-detail-normal.png","road-color.png","road-normal.png","verge-color.png","verge-normal.png","water-normal.png","foliage.png"]
+    files=["terrain-color.jpg","terrain-roughness.png","landcover-class.png","terrain-detail-normal.png","road-color.png","road-normal.png","verge-color.png","verge-normal.png","water-normal.png","foliage.png","tree-impostor.png"]
     hist=np.bincount(labels.ravel(),minlength=len(CLASSES))
     context={"source":"baked OpenMapTiles / OpenStreetMap","tiles":options["tileSources"],
              "class_ids":CODE,"map_size":size,"class_pixels":{c:int(hist[i]) for c,i in CODE.items()},
              "mapped_fraction":float(1-hist[0]/labels.size),
-             "feature_counts":stats,"building_proxies":count,"tree_proxies":len(trees),"trees":trees,"ground_cover":ground,"ground_cover_proxies":len(ground),"lake_levels":levels,
+             "feature_counts":stats,"building_proxies":count,"tree_proxies":len(trees),"trees":trees,"ground_cover":ground,"ground_cover_proxies":len(ground),"lake_levels":levels,"woodland_bands":[list(b) for b in WOODLAND_BANDS],
              "texture_sha256":{f:hashlib.sha256((out/f).read_bytes()).hexdigest() for f in files},
              "limitations":["Mapped horizontal footprint/class only. Unknown cover is generic visual base, not mapped grass.",
                             "Lake planes conditional on flat DTM interior QA; otherwise mapped draped material. Stream width assumed 1.5 m. No surveyed water level or hydraulic model.",
                             "Buildings have simple pitched/flat roof proxies and generalized render_height with 5 m fallback; heights and roof style not surveyed.",
-                            "Woodland trees are deterministic visual proxies inside mapped wood; placement, height and species not measured.",
+                            "Woodland trees are deterministic visual proxies inside mapped wood; denser 4.2m / 7.4m / 12.5m spacing by route distance bands; distant proxies approximate groups. Placement, height and species not measured.",
                             "Original procedural textures and verge/foliage artwork, not scanned PBR assets or aerial photography."]}
     return context,meshes

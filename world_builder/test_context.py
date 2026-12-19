@@ -5,7 +5,7 @@ from hashlib import sha256
 
 import numpy as np
 from pyproj import CRS, Transformer
-from shapely.geometry import box, Polygon, MultiPolygon, LineString, mapping
+from shapely.geometry import box, Polygon, MultiPolygon, LineString, Point, mapping
 from shapely.ops import transform
 
 from world_builder.build import route_section,sample_surface
@@ -66,6 +66,31 @@ class ContextTests(unittest.TestCase):
             self.assertEqual(pixel(labels,x,z),CODE["woods"])
             self.assertGreater(abs(z-50),5.29)
             self.assertEqual(y,0);self.assertGreater(h,0)
+
+    def test_woodland_corridor_density_and_exclusions(self):
+        span=600.;labels=np.full((600,600),CODE["woods"],dtype=np.uint8)
+        labels[450:470,100:200]=CODE["water"]
+        footprint=box(200,310,230,335)
+        route=np.array([[0.,300.],[600.,300.]])
+        args=(labels,span,route,4.6,np.zeros((61,61)),10.,sample_surface,[(footprint,8)])
+        rows=woodland_instances(*args,max_trees=50000)
+        near=mid=far=0
+        for x,y,z,h,_,_ in rows:
+            self.assertEqual(labels[int(z),int(x)],CODE["woods"])
+            self.assertFalse(footprint.buffer(1.99).covers(Point(x,z)))
+            d=abs(z-300)
+            self.assertGreater(d,5.29)
+            self.assertGreaterEqual(h,11)
+            self.assertLessEqual(h,20)
+            if d<70:near+=1
+            elif d<180:mid+=1
+            else:far+=1
+        self.assertGreater(far,0)
+        self.assertGreater(near/(70-5.3),mid/110)
+        self.assertGreater(mid/110,far/120)
+        capped=woodland_instances(*args,max_trees=100)
+        self.assertEqual(capped,rows[:100])
+        self.assertEqual(woodland_instances(np.full_like(labels,CODE["grass"]),*args[1:]),[])
 
     def test_building_extrusion_and_roof_hole(self):
         poly=Polygon([(10,10),(40,10),(40,40),(10,40)],holes=[[(20,20),(30,20),(30,30),(20,30)]])

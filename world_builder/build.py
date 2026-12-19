@@ -92,7 +92,7 @@ def terrain_mesh(grid, step):
 
 
 ROAD_CLEARANCE_M = 0.06
-BUILDER_VERSION = "R04a"
+BUILDER_VERSION = "R04b"
 
 
 def smooth_route(route, max_shift=2.0, passes=4):

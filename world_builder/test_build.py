@@ -76,7 +76,7 @@ class BuilderTests(unittest.TestCase):
             m=build(argparse.Namespace(gpx=path,out=out,crs="EPSG:27700",start=0,length=1000,
                     spacing=2,buffer=350,road_width=4.6,dem=None,synthetic=True,orthophoto=None))
             self.assertEqual(m["data_mode"],"synthetic")
-            self.assertEqual(m["builder_version"],"R04a")
+            self.assertEqual(m["builder_version"],"R04b")
             self.assertEqual(m["route"]["distance_m"][-1],1000)
             self.assertEqual(m["qa"]["missing_vertices"],0)
             data=(out/"world.glb").read_bytes()

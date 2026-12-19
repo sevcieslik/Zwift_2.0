@@ -26,3 +26,4 @@ jobs:
       - run: node --check scripts/export-visual-osm.mjs
       - run: node scripts/test-visual-lab.mjs
 
+      - run: node scripts/test-visual-quality.mjs

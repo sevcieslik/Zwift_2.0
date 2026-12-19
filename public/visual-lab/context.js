@@ -1,6 +1,7 @@
-// R04a: generated original foliage and surfaces; not photogrammetry or a surveyed asset inventory.
+// R04b: generated original foliage and surfaces; not photogrammetry or a surveyed asset inventory.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { corridorTier, cellDistanceSquared, cameraTier } from './quality.mjs';
 
 function random(seed) {
   return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
@@ -13,7 +14,7 @@ function tint(geom,hex,amount=0) {
 }
 function limb(a,b,r0,r1,color){
   const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),d=bv.clone().sub(av);
-  const g=new THREE.CylinderGeometry(r1,r0,d.length(),7,1);
+  const g=new THREE.CylinderGeometry(r1,r0,d.length(),5,1);
   const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
   g.applyQuaternion(q);g.translate(...av.add(bv).multiplyScalar(.5).toArray());return tint(g,color,.20);
 }
@@ -26,21 +27,21 @@ function treePrototype(variant,high){
   const lean=(rng()-.5)*.09;
   wood.push(limb([0,0,0],[lean*.3,.45,.015],.020,.012,0x71604d));
   wood.push(limb([lean*.3,.45,.015],[lean,.91,0],.012,.0035,0x75604d));
-  const narrow=variant===2, branches=high?13:8;
+  const narrow=variant===2, branches=high?9:5;
   for(let j=0;j<branches;j++){
-    const height=.34+j*.52/branches+rng()*.05;
+    const height=.20+j*.67/branches+rng()*.05;
     const a=j*2.399963+variant;
-    const r=(narrow?.15:.24)*(1-.68*Math.pow(Math.max(0,(height-.48)/.45),1.6))*(.65+rng()*.52);
+    const r=(narrow?.19:.32)*(1-.68*Math.pow(Math.max(0,(height-.38)/.45),1.6))*(.65+rng()*.52);
     const tip=[Math.cos(a)*r+lean*height,height+.12,Math.sin(a)*r];
     wood.push(limb([lean*height,height-.02,0],tip,.006,.0014,0x6d5a45));
-    const clusters=high?6:3;
+    const clusters=high?4:2;
     for(let k=0;k<clusters;k++){
       const f=.45+rng()*.85,angle=a+(rng()-.5)*1.6;
       const rr=r*f;
       const x=Math.cos(angle)*rr+lean*height,z=Math.sin(angle)*rr,y=height+.08+rng()*.14;
-      const size=(narrow?.15:.21)*(.7+rng()*.65);
+      const size=(narrow?.20:.28)*(.7+rng()*.65);
       // Crossed irregular cutout leaf clusters, no opaque sphere crowns.
-      for(let q=0;q<(high?3:2);q++){
+      for(let q=0;q<(high?2:2);q++){
         const p=new THREE.PlaneGeometry(size,size*(.8+rng()*.5));
         p.rotateY(a+q*Math.PI/3+rng()*.5);p.rotateX((rng()-.5)*1.1);p.translate(x,y,z);
         leaves.push(tint(p,[0xe1ebd3,0xd5dfc7,0xf1eccd][(j+k)%3],.12));
@@ -60,28 +61,64 @@ function instantiate(group,geo,mat,rows,cast=false){
   mesh.castShadow=cast;mesh.receiveShadow=true;group.add(mesh);
   return rows.length*(geo.index?geo.index.count:geo.attributes.position.count)/3;
 }
-export function makeWoodland(context,foliage,route){
-  const group=new THREE.Group();group.name='Mapped woodland art';
-  const bark=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95});
-  const leaf=new THREE.MeshStandardMaterial({map:foliage,alphaTest:.45,side:THREE.DoubleSide,vertexColors:true,roughness:.86});
-  let triangles=0;
-  const rows=context.trees;
-  // Fixed corridor distance LOD: no moving-camera switching or pop.
-  for(let variant=0;variant<3;variant++)for(const high of [true,false]){
-    const subset=rows.filter(r=>r[5]===variant&&route.some(p=>(p[0]-r[0])**2+(p[2]-r[2])**2<90**2)===high);
-    if(!subset.length)continue;
-    const g=treePrototype(variant,high);
-    triangles+=instantiate(group,g.wood,bark,subset,high);
-    triangles+=instantiate(group,g.leaves,leaf,subset,high);
+function distantPrototype(variant){
+  const parts=[];
+  for(let i=0;i<2;i++){
+    const p=new THREE.PlaneGeometry(variant===2?.62:.88,1);
+    p.translate(0,.5,0);p.rotateY(i*Math.PI/2);parts.push(tint(p,0xe0e5d7,.08));
   }
-  return {group,triangles};
+  return merge(parts);
 }
-function grassGeometry(variant){
+export function makeWoodland(context,foliage,impostor,route,profile){
+  const group=new THREE.Group();group.name='Mapped woodland LOD';
+  const bark=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95});
+  const leaf=new THREE.MeshStandardMaterial({map:foliage,alphaTest:.36,side:THREE.DoubleSide,vertexColors:true,roughness:.86});
+  const distant=new THREE.MeshStandardMaterial({map:impostor,alphaTest:.46,side:THREE.DoubleSide,vertexColors:true,roughness:.96});
+  const bins=new Map(),protos=new Map(),counts={near:0,mid:0,far:0},trianglesByTier={near:0,mid:0,far:0},cells=[];
+  for(const r of context.trees){
+    let ds=Infinity;for(const p of route)ds=Math.min(ds,(p[0]-r[0])**2+(p[2]-r[2])**2);
+    const tier=corridorTier(Math.sqrt(ds),profile),variant=r[5],size=tier==='far'?96:48;
+    const x=Math.floor(r[0]/size)*size,z=Math.floor(r[2]/size)*size,key=[tier,variant,x,z].join('/');
+    if(!bins.has(key))bins.set(key,{tier,variant,x,z,size,rows:[]});
+    bins.get(key).rows.push(r);counts[tier]++;
+  }
+  for(const {tier,variant,x,z,size,rows} of bins.values()){
+    const levels={},choices=tier==='near'?['near','mid','far']:tier==='mid'?['mid','far']:['far'];
+    for(const level of choices){
+      const key=level+'/'+variant,sub=new THREE.Group();
+      if(!protos.has(key))protos.set(key,level==='far'?distantPrototype(variant):treePrototype(variant,level==='near'));
+      const g=protos.get(key);let triangles;
+      if(level==='far')triangles=instantiate(sub,g,distant,rows,false);
+      else{
+        triangles=instantiate(sub,g.wood,bark,rows,level==='near');
+        triangles+=instantiate(sub,g.leaves,leaf,rows,level==='near');
+      }
+      sub.visible=level===tier;group.add(sub);levels[level]={sub,triangles};
+      if(level===tier)trianglesByTier[tier]+=triangles;
+    }
+    cells.push({tier,x,z,size,levels,active:tier});
+  }
+  function update(position,survey){
+    let active=0;
+    for(const c of cells){
+      const distance=Math.sqrt(cellDistanceSquared(position.x,position.z,c.x,c.z,c.size));
+      const level=survey?c.tier:cameraTier(distance,c.tier,profile,c.active);
+      if(level!==c.active){
+        c.levels[c.active].sub.visible=false;c.levels[level].sub.visible=true;c.active=level;
+      }
+      active+=c.levels[level].triangles;
+    }
+    return active;
+  }
+  return {group,counts,trianglesByTier,update,triangles:Object.values(trianglesByTier).reduce((a,b)=>a+b,0)};
+}
+
+function grassGeometry(variant,blades){
   const rng=random(9331+variant),p=[],c=[],idx=[];
   const colors=[new THREE.Color(0x5a7039),new THREE.Color(0x80944d),new THREE.Color(0xb2aa6f)];
-  for(let i=0;i<7;i++){
+  for(let i=0;i<blades;i++){
     const a=i*2.399963+variant,dx=Math.cos(a),dz=Math.sin(a),x=(rng()-.5)*.45,z=(rng()-.5)*.45;
-    const h=.54+rng()*.60,w=.026+rng()*.033,bend=.16+rng()*.26,s=p.length/3;
+    const h=.55+rng()*.48,w=.052+rng()*.036,bend=.16+rng()*.26,s=p.length/3;
     p.push(x-dz*w,0,z+dx*w,x+dz*w,0,z-dx*w,
       x+dx*bend*.35-dz*w*.6,h*.58,z+dz*bend*.35+dx*w*.6,
       x+dx*bend*.35+dz*w*.6,h*.58,z+dz*bend*.35-dx*w*.6,x+dx*bend,h,z+dz*bend);
@@ -92,18 +129,33 @@ function grassGeometry(variant){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
-function makeGroundCover(rows){
-  const group=new THREE.Group();group.name='Procedural roadside tufts';
+function makeGroundCover(rows,profile){
+  const group=new THREE.Group();group.name='Procedural roadside grass LOD';
   const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide});
-  const bins=new Map(),geos=[0,1,2].map(grassGeometry);let triangles=0;
+  const bins=new Map(),geos=[0,1,2].map(v=>grassGeometry(v,profile.grassBlades));let triangles=0;
+  const size=32,cells=[];
   for(const r of rows){
-    const k=[Math.floor(r[0]/64),Math.floor(r[2]/64),r[5]].join('/');
-    if(!bins.has(k))bins.set(k,[]);bins.get(k).push(r);
+    const x=Math.floor(r[0]/size)*size,z=Math.floor(r[2]/size)*size,k=[x,z,r[5]].join('/');
+    if(!bins.has(k))bins.set(k,{x,z,rows:[]});bins.get(k).rows.push(r);
   }
-  for(const subset of bins.values())triangles+=instantiate(group,geos[subset[0][5]],mat,subset,false);
-  return {group,triangles};
+  for(const {x,z,rows:subset} of bins.values()){
+    const count=instantiate(group,geos[subset[0][5]],mat,subset,false);
+    triangles+=count;cells.push({x,z,count,mesh:group.children.at(-1)});
+  }
+  function update(position,survey){
+    let active=0;
+    for(const c of cells){
+      // Hysteresis avoids edge flicker. Active counts exclude hidden cells,
+      // but still include frustum-culled instances; not measured GPU triangles.
+      c.mesh.visible=survey||cellDistanceSquared(position.x,position.z,c.x,c.z,size)
+        <(profile.grassRadius+(c.mesh.visible?12:0))**2;
+      if(c.mesh.visible)active+=c.count;
+    }
+    return active;
+  }
+  return {group,triangles,update};
 }
-export async function applyContext(scene,root,manifest){
+export async function applyContext(scene,root,manifest,profile){
   const context=manifest.context,loader=new THREE.TextureLoader(),span=manifest.grid.extent_m;
   async function tex(file,colorspace,repeat=1){
     const t=await loader.loadAsync('./world/'+file);t.flipY=false;t.colorSpace=colorspace;t.anisotropy=8;
@@ -113,18 +165,18 @@ export async function applyContext(scene,root,manifest){
   for(const r of manifest.viewshed||[])far.set(r.mesh,await tex(r.color,THREE.SRGBColorSpace));
   // Independent geometry-only viewshed also has its base map.
   root.traverse(o=>{
-    if(o.isMesh&&far.has(o.name)){o.material.color.set(0xffffff);o.material.map=far.get(o.name);o.material.needsUpdate=true;}
+    if(o.isMesh&&far.has(o.name)){o.visible=profile.layers.far;o.material.color.set(0xffffff);o.material.map=far.get(o.name);o.material.needsUpdate=true;}
   });
-  if(!context)return {treeTriangles:0,grassTriangles:0};
-  const [ground,roughness,detail,road,roadNormal,verge,vergeNormal,waterNormal,foliage]=await Promise.all([
+  if(!context)return {treeTriangles:0,grassTriangles:0,treeTiers:{},treeCounts:{},update:()=>({grass:0,trees:0})};
+  const [ground,roughness,detail,road,roadNormal,verge,vergeNormal,waterNormal,foliage,impostor]=await Promise.all([
     tex(manifest.files.orthophoto||'terrain-color.jpg',THREE.SRGBColorSpace),
     tex('terrain-roughness.png',THREE.NoColorSpace),tex('terrain-detail-normal.png',THREE.NoColorSpace,span/2),
     tex('road-color.png',THREE.SRGBColorSpace,4),tex('road-normal.png',THREE.NoColorSpace,4),
     tex('verge-color.png',THREE.SRGBColorSpace,4),tex('verge-normal.png',THREE.NoColorSpace,4),
-    tex('water-normal.png',THREE.NoColorSpace,1),tex('foliage.png',THREE.SRGBColorSpace)
+    tex('water-normal.png',THREE.NoColorSpace,1),tex('foliage.png',THREE.SRGBColorSpace),tex('tree-impostor.png',THREE.SRGBColorSpace)
   ]);
   // glTF UV convention applies to generated ground maps; PlaneGeometry foliage convention is conventional.
-  foliage.flipY=true;foliage.needsUpdate=true;
+  for(const t of [foliage,impostor]){t.flipY=true;t.needsUpdate=true;}
   root.traverse(o=>{
     if(!o.isMesh)return;
     if(o.name==='Terrain'){
@@ -135,18 +187,19 @@ export async function applyContext(scene,root,manifest){
       o.material.normalMap=isRoad?roadNormal:vergeNormal;o.material.normalScale.set(.65,.65);
       o.material.roughness=.92;o.receiveShadow=true;
     }else if(o.name.startsWith('LakeSurface')){
+      o.visible=profile.layers.lake;
       waterNormal.wrapS=waterNormal.wrapT=THREE.RepeatWrapping;waterNormal.needsUpdate=true;
       o.material=new THREE.MeshStandardMaterial({color:0x48717b,normalMap:waterNormal,roughness:.22,metalness:.12});
       o.material.normalScale.set(.65,.65);
     }else if(o.name.startsWith('Buildings')){o.castShadow=true;o.receiveShadow=true;}
     o.material.needsUpdate=true;
   });
-  const trees=makeWoodland(context,foliage,manifest.route.xyz);scene.add(trees.group);
-  const grass=makeGroundCover(context.ground_cover||[]);scene.add(grass.group);
-  return {treeTriangles:trees.triangles,grassTriangles:grass.triangles};
+  const trees=makeWoodland({...context,trees:profile.layers.trees?context.trees:[]},foliage,impostor,manifest.route.xyz,profile);scene.add(trees.group);
+  const grass=makeGroundCover(profile.layers.grass?(context.ground_cover||[]):[],profile);scene.add(grass.group);
+  return {treeTriangles:trees.triangles,grassTriangles:grass.triangles,treeTiers:trees.trianglesByTier,treeCounts:trees.counts,update:(p,s)=>({grass:grass.update(p,s),trees:trees.update(p,s)})};
 }
 export function makeSky(){
-  const geom=new THREE.SphereGeometry(8500,64,32);
+  const geom=new THREE.SphereGeometry(8500,128,64);
   const p=geom.attributes.position,colors=new Float32Array(p.count*3);
   const horizon=new THREE.Color(0xd2d9d8),zenith=new THREE.Color(0x6c98b6),low=new THREE.Color(0xc0caca);
   const c=new THREE.Color();
@@ -154,6 +207,11 @@ export function makeSky(){
     const y=p.getY(i)/8500;
     if(y>=0)c.copy(horizon).lerp(zenith,Math.pow(y,.44));
     else c.copy(horizon).lerp(low,Math.min(1,-y*3));
+    if(y>.025){
+      const x=p.getX(i)/8500,z=p.getZ(i)/8500;
+      const cloud=Math.max(0,Math.sin(x*13+z*9+Math.sin(y*16))*Math.cos(z*18-x*5)+.35*Math.sin(x*34+z*29)-.33);
+      c.lerp(horizon,Math.min(.55,cloud*.46)*Math.min(1,y*9));
+    }
     colors[i*3]=c.r;colors[i*3+1]=c.g;colors[i*3+2]=c.b;
   }
   geom.setAttribute('color',new THREE.BufferAttribute(colors,3));

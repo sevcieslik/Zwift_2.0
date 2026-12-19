@@ -1,33 +1,41 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { applyContext, makeSky } from './context.js';
+import { settings } from './quality.mjs';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const mode = params.get('renderer') === 'webgpu' ? 'webgpu' : 'webgl';
-const scale = params.get('scale') === '2' ? 2 : 1;
-const buildVersion = 'R04a';
+const profile=settings(params),scale=profile.scale;
+const buildVersion = 'R04b';
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10000);
 let debugGroup, sky, proxyTriangles=0, grassTriangles=0, survey = false, sun, shadowCell='';
-const shadows=params.get('shadows')!=='0';
+const shadows=profile.shadows;
+let contextStats,activeGrass=0,activeTrees=0,benchStats=[];
 let renderer, manifest, running = true, distance = 0, last = 0, fps = 0, frames = [];
 let dirty=true;
 let benchmark = null, benchSeconds=30, startLoad = performance.now(), loadMs = null;
 const speed = 30 / 3.6;
+function summary(values){
+  const a=values.filter(Number.isFinite);return a.length?{mean:a.reduce((s,v)=>s+v,0)/a.length,max:Math.max(...a)}:null;
+}
 const result = (label, values) => {
   const data = { renderer: label, labVersion: buildVersion, worldVersion: manifest.builder_version,
     renderScale: scale, threeRevision: THREE.REVISION, dataMode: manifest.data_mode, route: manifest.source.gpx,
     section: manifest.section, viewport: [window.innerWidth, window.innerHeight],
     renderSize: [renderer.domElement.width, renderer.domElement.height],
     worldQA: manifest.qa, contextEnabled: Boolean(manifest.context), vegetationProxyTriangles: proxyTriangles, groundCoverTriangles: grassTriangles,
-    benchmarkSeconds:benchSeconds, benchmarkEndM:distance, shadows,
+    benchmarkSeconds:benchSeconds, benchmarkEndM:distance, shadows, quality:profile.quality, layers:profile.layers,
+    treeCountsByTier:contextStats?.treeCounts||{}, treeTrianglesByTier:contextStats?.treeTiers||{},
+    activeGrassTriangles:summary(benchStats.map(a=>a.grass)), activeTreeTriangles:summary(benchStats.map(a=>a.trees)), rendererReportedDrawCalls:summary(benchStats.map(a=>a.calls)),
+    rendererReportedTriangles:summary(benchStats.map(a=>a.tris)),
     speed_kmh: 30, assetLoadMs: Math.round(loadMs), sampleSeconds: values.reduce((a,b)=>a+b,0)/1000,
     frames: values.length, fps: 1000*values.length/values.reduce((a,b)=>a+b,0),
     p95FrameMs: [...values].sort((a,b)=>a-b)[Math.ceil(values.length*0.95)-1] };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-  a.download = 'svift-benchmark-'+mode+'-'+scale+'x.json'; a.click();
+  a.download = 'svift-'+buildVersion+'-'+mode+'-'+profile.quality+'-'+scale+'x-'+(shadows?'shadows':'no-shadows')+(Object.values(profile.layers).every(Boolean)?'':'-'+Object.entries(profile.layers).filter(([k,v])=>!v).map(([k])=>k+'-off').join('-'))+'.json'; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 function resize(){
@@ -63,22 +71,24 @@ function frame(now){
   }
   if(sky)sky.position.copy(camera.position);
   if(shadows&&sun){
-    const x=Math.round(p.x/16)*16,z=Math.round(p.z/16)*16,y=Math.round(p.y/16)*16,key=[x,y,z].join(',');
+    const x=Math.round(p.x/profile.shadowStep)*profile.shadowStep,z=Math.round(p.z/profile.shadowStep)*profile.shadowStep,y=Math.round(p.y/profile.shadowStep)*profile.shadowStep,key=[x,y,z].join(',');
     if(key!==shadowCell){
       shadowCell=key;sun.target.position.set(x,y,z);sun.position.set(x+95,y+140,z-75);
       sun.shadow.needsUpdate=true;
     }
   }
+  const active=contextStats?.update(p,survey)||{grass:0,trees:0};activeGrass=active.grass;activeTrees=active.trees;
   renderer.render(scene,camera);
   if(raw>0){fps=fps?fps*0.95+1000/raw*0.05:1000/raw;}
   if(benchmark && raw>0){
     frames.push(raw);
+    const info=renderer.info?.render;benchStats.push({grass:activeGrass,trees:activeTrees,calls:info?.calls??info?.drawCalls,tris:info?.triangles});
     if(now-benchmark>=benchSeconds*1000){benchmark=null; result(mode,frames); setBenchControls(false);}
   }
   $('seek').value=distance;
-  $('stats').textContent=distance.toFixed(0)+' m / '+manifest.section.length_m+' m · '+fps.toFixed(0)+' FPS · 30 km/h';
+  $('stats').textContent=distance.toFixed(0)+' m / '+manifest.section.length_m+' m · '+fps.toFixed(0)+' FPS · 30 km/h | active grass '+Math.round(activeGrass/1000)+'k | trees '+Math.round(activeTrees/1000)+'k tris';
 }
-function setBenchControls(active){for(const id of ['bench','benchFull','play','reset','seek','qa','survey'])$(id).disabled=active;}
+function setBenchControls(active){for(const id of ['bench','benchFull','play','reset','seek','qa','survey','quality','layer-trees','layer-grass','layer-far','layer-lake','layer-shadows'])$(id).disabled=active;}
 async function init(){
   if(mode==='webgpu'){
     if(!navigator.gpu)throw Error('WebGPU unavailable. Try Chrome/Edge with a supported GPU.');
@@ -116,8 +126,8 @@ async function init(){
   });
   debugGroup.visible=false;scene.add(debugGroup);
   if(manifest.context||manifest.viewshed?.length){
-    const counts=await applyContext(scene,gltf.scene,manifest);
-    proxyTriangles=counts.treeTriangles;grassTriangles=counts.grassTriangles;
+    contextStats=await applyContext(scene,gltf.scene,manifest,profile);
+    proxyTriangles=contextStats.treeTriangles;grassTriangles=contextStats.grassTriangles;
     sky=makeSky();scene.add(sky);
   }else if(manifest.files.orthophoto){
     const tex=await new THREE.TextureLoader().loadAsync('./world/'+manifest.files.orthophoto);
@@ -125,18 +135,18 @@ async function init(){
     gltf.scene.traverse(o=>{if(o.isMesh&&o.name==='Terrain'){o.material.map=tex;o.material.color.set(0xffffff);o.material.needsUpdate=true;}});
   }
   scene.background=new THREE.Color(0xd2d9d8);
-  scene.fog=new THREE.FogExp2(0xc4d1d5,.00028);
+  scene.fog=new THREE.FogExp2(0xcbd5d7,.00055);
   scene.add(new THREE.HemisphereLight(0xd9e6ef,0x6d6656,1.2));
   sun=new THREE.DirectionalLight(0xffeed9,2.3);
   sun.position.set(95,140,-75);scene.add(sun,sun.target);
-  if(shadows){sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+  if(shadows){sun.castShadow=true;sun.shadow.mapSize.set(profile.shadowSize,profile.shadowSize);
     Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:300});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00015;sun.shadow.normalBias=.08;
     sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
   }
   loadMs=performance.now()-startLoad;
-  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · R04a terrain + art pilot';
-  $('msg').textContent+=' | '+mode+' | '+Math.round(loadMs)+' ms load';
+  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · R04b woodland + atmosphere';
+  $('msg').textContent+=' | '+mode+' | '+profile.quality+' | '+Math.round(loadMs)+' ms load';
   if(manifest.alignment){
     const a=manifest.alignment;
     $('msg').textContent+=' | OSM: '+a.counts.matched+' direct, '+a.counts.transition+' transitions, '+(a.counts.unmatched+a.counts.ambiguous+a.counts.discontinuity)+' unresolved · grade holds '+a.grade_holds;
@@ -145,6 +155,14 @@ async function init(){
 
   if(manifest.context)$('msg').textContent+=' | '+manifest.context.ground_cover_proxies+' tufts | lake candidates '+manifest.qa.lake_candidates;
   if(manifest.viewshed?.length)$('msg').textContent+=' | '+(manifest.qa.viewshed_extent_m/1000).toFixed(1)+' km viewshed';
+  $('quality').value=profile.quality;
+  $('quality').onchange=e=>{params.set('quality',e.target.value);location.search=params.toString();};
+  for(const [key,value] of Object.entries({...profile.layers,shadows})){
+    const control=$('layer-'+key);control.checked=value;
+    control.onchange=e=>{params.set(key,e.target.checked?'1':'0');location.search=params.toString();};
+  }
+  for(const id of ['quality','layer-trees','layer-grass','layer-far','layer-lake','layer-shadows'])$(id).disabled=false;
+  $('profileInfo').textContent='Trees near/mid/far: '+Object.values(contextStats?.treeCounts||{}).join('/')+' | '+Object.entries(profile.layers).filter(([k,v])=>!v).map(([k])=>k+' off').join(', ');
   $('seek').max=manifest.section.length_m;
   $('play').disabled=$('reset').disabled=$('seek').disabled=$('bench').disabled=$('benchFull').disabled=$('qa').disabled=$('survey').disabled=false;
   $('qa').onclick=()=>{dirty=true;debugGroup.visible=!debugGroup.visible;$('qa').textContent=debugGroup.visible?'Hide QA':'Alignment QA';$('legend').hidden=!debugGroup.visible;};
@@ -152,7 +170,7 @@ async function init(){
   $('play').onclick=()=>{dirty=true;running=!running;};
   $('reset').onclick=()=>{distance=0;running=true;};
   $('seek').oninput=e=>{dirty=true;distance=Number(e.target.value);running=false;};
-  const startBench=seconds=>{benchSeconds=seconds;survey=false;debugGroup.visible=false;$('legend').hidden=true;$('qa').textContent='Alignment QA';$('survey').textContent='Survey view';distance=0;running=true;frames=[];benchmark=performance.now();last=benchmark;setBenchControls(true);};
+  const startBench=seconds=>{benchSeconds=seconds;survey=false;debugGroup.visible=false;$('legend').hidden=true;$('qa').textContent='Alignment QA';$('survey').textContent='Survey view';distance=0;running=true;frames=[];benchStats=[];benchmark=performance.now();last=benchmark;setBenchControls(true);};
   $('bench').onclick=()=>startBench(30);$('benchFull').onclick=()=>startBench(manifest.section.length_m/speed);
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&benchmark){benchmark=null;frames=[];setBenchControls(false);$('msg').textContent+=' | benchmark cancelled (tab hidden)';}});
   renderer.setAnimationLoop(frame);

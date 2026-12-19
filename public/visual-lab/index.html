@@ -16,8 +16,16 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#20282c;color:#eee;font:14px system-ui}canvas{display:block;width:100vw;height:100vh}#panel{position:absolute;top:12px;left:12px;max-width:min(510px,calc(100vw - 24px));padding:14px;background:#172027e8;border:1px solid #68727b;border-radius:8px}h1{font-size:16px;margin:0 0 8px}p{margin:6px 0}button,input{margin:5px 3px}button{padding:6px 10px}#msg{white-space:pre-wrap;max-width:500px}#seek{width:min(320px,70vw)}
 </style></head><body>
-<canvas id="view"></canvas><div id="panel"><h1>SVIFT / Snowdonia Visual Lab R04a</h1>
-<p id="msg">Loading…</p><p><button id="play" disabled>Play / pause</button><button id="reset" disabled>Restart</button>
+<canvas id="view"></canvas><div id="panel"><h1>SVIFT / Snowdonia Visual Lab R04b</h1>
+<p id="msg">Loading…</p>
+<p><label>Quality <select id="quality" disabled><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label> <span id="profileInfo"></span></p>
+<details><summary>Layer profiling</summary><p>
+<label><input id="layer-trees" type="checkbox" disabled> Trees</label>
+<label><input id="layer-grass" type="checkbox" disabled> Grass</label>
+<label><input id="layer-shadows" type="checkbox" disabled> Shadows</label>
+<label><input id="layer-far" type="checkbox" disabled> Far terrain</label>
+<label><input id="layer-lake" type="checkbox" disabled> Lake plane</label>
+</p><p>Diagnostic only: far terrain/lake toggle hides geometry, not source data. Reload resets ride.</p></details><p><button id="play" disabled>Play / pause</button><button id="reset" disabled>Restart</button>
 <button id="bench" disabled>30 s benchmark</button><button id="benchFull" disabled>Full route benchmark</button>
 <button id="qa" disabled>Alignment QA</button><button id="survey" disabled>Survey view</button></p>
 <p><input id="seek" type="range" min="0" max="1000" value="0" disabled></p>
