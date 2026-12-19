@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DEM = "https://dmwproductionblob.blob.core.windows.net/cogs/lidar/wales_dtm_32bit_cog.tif"
 
 
-def route_section(path, crs, start, length, step=2.0):
+def read_route(path, crs):
     root = ET.parse(path).getroot()
     segs = root.findall(".//{*}trkseg")
     if len(segs) > 1:
@@ -46,11 +46,22 @@ def route_section(path, crs, start, length, step=2.0):
         raise ValueError("GPX is too short.")
     xy = xy[keep]
     d = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+    return xy,d
+
+def sample_route(xy,d,start,length,step=2.0,global_stations=False):
     if start < 0 or length <= 0 or start + length > d[-1] + 1e-6:
         raise ValueError(f"Requested section exceeds route length ({d[-1]:.1f} m).")
-    chainage = np.linspace(start, start + length, math.ceil(length / step) + 1)
+    if global_stations:
+        end=min(start+length,float(d[-1]))
+        inner=np.arange(math.floor(start/step)+1,math.ceil(end/step))*step
+        chainage=np.r_[start,inner[(inner>start+1e-8)&(inner<end-1e-8)],end]
+    else:
+        chainage = np.linspace(start, start + length, math.ceil(length / step) + 1)
     route = np.column_stack([np.interp(chainage, d, xy[:, k]) for k in range(2)])
     return route, chainage - start, float(d[-1])
+
+def route_section(path,crs,start,length,step=2.0):
+    return sample_route(*read_route(path,crs),start,length,step)
 
 
 def read_grid(source, crs, west, north, step, size, bands=(1,)):
@@ -92,7 +103,7 @@ def terrain_mesh(grid, step):
 
 
 ROAD_CLEARANCE_M = 0.06
-BUILDER_VERSION = "R04e"
+BUILDER_VERSION = "R04f"
 
 
 def smooth_route(route, max_shift=2.0, passes=4):
@@ -242,6 +253,19 @@ def synthetic_grid(x,z):
     return (150+20*np.sin(x/320)+12*np.cos(z/210)+15*np.sin((x+z)/410)).astype(np.float32)
 
 
+def terrain_layout(route,spacing,buffer,fixed_step=None):
+    """A fixed shared grid is used for route packs; normal Lab remains adaptive."""
+    size=505
+    extent=max(float(np.ptp(route[:,0])),float(np.ptp(route[:,1])))+2*buffer
+    step=float(fixed_step) if fixed_step is not None else max(spacing,extent/(size-1))
+    if step<=0 or (fixed_step is not None and extent+2*step>step*(size-1)):
+        raise ValueError("Fixed terrain grid cannot fit section and required buffer.")
+    span=step*(size-1);centre=(route.max(axis=0)+route.min(axis=0))/2
+    west,north=float(centre[0]-span/2),float(centre[1]+span/2)
+    if fixed_step is not None:
+        west=round(west/step)*step;north=round(north/step)*step
+    return size,step,span,west,north
+
 def build(args):
     # Invalidate stale outputs before validation or remote acquisition.
     out = Path(args.out)
@@ -252,13 +276,15 @@ def build(args):
         raise ValueError("Choose a projected CRS with metre units.")
     if args.spacing <= 0 or args.buffer < 10 or not 1 <= args.road_width <= 15:
         raise ValueError("Invalid spacing, buffer or road width.")
-    route, distances, total = route_section(args.gpx, crs, args.start, args.length)
-    size = 505
-    extent = max(float(np.ptp(route[:, 0])), float(np.ptp(route[:, 1]))) + 2*args.buffer
-    step = max(args.spacing, extent/(size-1))
-    span = step*(size-1)
-    centre = (route.max(axis=0) + route.min(axis=0))/2
-    west, north = float(centre[0]-span/2), float(centre[1]+span/2)
+    fixed_step=getattr(args,"fixed_step",None)
+    data=getattr(args,"route_data",None)
+    if data is None:data=read_route(args.gpx,crs)
+    route,distances,total=sample_route(*data,args.start,args.length,global_stations=fixed_step is not None)
+    size,step,span,west,north=terrain_layout(route,args.spacing,args.buffer,fixed_step)
+    # Stable metre coordinates across chunk worlds; preserve old Lab placement.
+    art_origin=(west,-north) if fixed_step is not None else (0.,0.)
+    sx,sz=(west-data[0][0,0],data[0][0,1]-north) if fixed_step is not None else (0.,0.)
+    synthetic_surface=lambda x,z:synthetic_grid(x+sx,z+sz)
     raw_local = np.column_stack([route[:, 0]-west, north-route[:, 1]])
     alignment = None
     if getattr(args, "osm_align", False):
@@ -280,7 +306,7 @@ def build(args):
     source = args.dem or DEFAULT_DEM
     if args.synthetic:
         z, x = np.mgrid[:size, :size]*step
-        h = synthetic_grid(x,z)
+        h = synthetic_surface(x,z)
         source = "SYNTHETIC TEST ONLY"
     else:
         h = read_grid(source, crs, west, north, step, size)[0]
@@ -304,7 +330,7 @@ def build(args):
     if getattr(args,"osm_context",False):
         from world_builder.context import build_context
         context, context_meshes=build_context(crs,west,north,span,local,args.road_width,
-                                              heights,step,out,sample_surface,options=road_options,synthetic=args.synthetic,road_footprint=footprint)
+                                              heights,step,out,sample_surface,options=road_options,synthetic=args.synthetic,road_footprint=footprint,art_origin=art_origin)
         meshes.extend(context_meshes)
         verge=road_mesh(local,heights,step,args.road_width+1.5,mapped_lines)
         verge[0][:,1]-=.03
@@ -314,7 +340,7 @@ def build(args):
     if getattr(args,"viewshed",0):
         from world_builder.viewshed import build_viewshed
         rings,viewshed=build_viewshed(heights,step,base,west,north,crs,source,args.synthetic,out,args.viewshed,
-                                      read_grid,synthetic_grid,bool(context))
+                                      read_grid,synthetic_surface,bool(context),art_origin=art_origin)
         meshes.extend(rings)
     write_glb(out/"world.glb",meshes)
     path_y = sample_surface(heights, local[:, 0], local[:, 1], step)+ROAD_CLEARANCE_M

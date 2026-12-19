@@ -207,8 +207,8 @@ def save_cover_color(labels,path,span,offset_x=0,offset_z=0):
     rgb+=canopy[...,None]*np.array([25,32,20],dtype=np.float32)
     Image.fromarray(np.clip(rgb,0,255).astype(np.uint8)).save(path,quality=92,subsampling=0)
 
-def save_material_maps(labels,out,span=None):
-    save_cover_color(labels,out/"terrain-color.jpg",float(span or labels.shape[0]))
+def save_material_maps(labels,out,span=None,art_origin=(0.,0.)):
+    save_cover_color(labels,out/"terrain-color.jpg",float(span or labels.shape[0]),*art_origin)
     Image.fromarray(ROUGH[labels]).save(out/"terrain-roughness.png")
     Image.fromarray(labels).save(out/"landcover-class.png")
 
@@ -490,11 +490,11 @@ def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,
     rows.sort(key=lambda r:r[0])
     return [row for _,row in rows[:max_trees]]
 
-def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_surface,options=None,size=2048,synthetic=False,road_footprint=None):
+def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_surface,options=None,size=2048,synthetic=False,road_footprint=None,art_origin=(0.,0.)):
     options=options if options is not None else extract_bbox(crs,[west,north-span,west+span,north],True)
     merged,footprints,stats=collect(options,crs,west,north,span)
     labels=paint_map(merged,span,size)
-    save_material_maps(labels,out,span);detail_maps(out)
+    save_material_maps(labels,out,span,art_origin);detail_maps(out)
     meshes,count=building_meshes(footprints,heights,step,sample_surface,route)
     wood_types=paint_wood_types(merged,labels,span)
     trees=woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,wood_types=wood_types,road_footprint=road_footprint)

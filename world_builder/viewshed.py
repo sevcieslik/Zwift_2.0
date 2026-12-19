@@ -56,7 +56,7 @@ def make_ring(inner, spacing, inner_factor, inner_offset, outer, ratio=4):
     return (p,uv,np.asarray(indices,dtype=np.uint32)),outer,factor,offset
 
 def build_viewshed(heights,step,base,west,north,crs,source,synthetic,out,levels,
-                   read_grid,synthetic_grid,context_enabled):
+                   read_grid,synthetic_grid,context_enabled,art_origin=(0.,0.)):
     from world_builder.context import collect,paint_map,save_cover_color,CODE
     from world_builder.osm_alignment import extract_bbox
     meshes=[];records=[];inner=heights;factor=1;offset=0
@@ -73,7 +73,7 @@ def build_viewshed(heights,step,base,west,north,crs,source,synthetic,out,levels,
         opts=extract_bbox(crs,[w,n-span,w+span,n],True,allow_missing=True) if context_enabled else {"tileSources":[],"context":[],"missingTiles":[]}
         merged,_,_=collect(opts,crs,w,n,span);labels=paint_map(merged,span,1024)
         color_file=f"far-terrain-{level}.jpg"
-        save_cover_color(labels,Path(out)/color_file,span,new_offset*step,new_offset*step)
+        save_cover_color(labels,Path(out)/color_file,span,art_origin[0]+new_offset*step,art_origin[1]+new_offset*step)
         meshes.append((name,mesh,[0.30,0.35,0.21,1]))
         records.append(dict(mesh=name,extent_m=span,spacing_m=new_step,offset_m=new_offset*step,
             triangles=len(mesh[2])//3,color=color_file,color_sha256=sha256((Path(out)/color_file).read_bytes()).hexdigest(),

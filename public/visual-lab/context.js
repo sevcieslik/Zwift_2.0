@@ -183,10 +183,10 @@ function makeGroundCover(rows,profile){
   }
   return {group,triangles,update};
 }
-export async function applyContext(scene,root,manifest,profile){
+export async function applyContext(scene,root,manifest,profile,base="./world/",ownedTextures=[]){
   const context=manifest.context,loader=new THREE.TextureLoader(),span=manifest.grid.extent_m;
   async function tex(file,colorspace,repeat=1){
-    const t=await loader.loadAsync('./world/'+file);t.flipY=false;t.colorSpace=colorspace;t.anisotropy=8;
+    const t=await loader.loadAsync(new URL(file,new URL(base,location.href)).href);ownedTextures.push(t);t.flipY=false;t.colorSpace=colorspace;t.anisotropy=8;
     if(repeat!==1){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);}return t;
   }
   const far=new Map();
@@ -196,7 +196,7 @@ export async function applyContext(scene,root,manifest,profile){
     if(o.isMesh&&far.has(o.name)){o.visible=profile.layers.far;o.material.color.set(0xffffff);o.material.map=far.get(o.name);o.material.needsUpdate=true;}
   });
   if(!context)return {treeTriangles:0,grassTriangles:0,treeTiers:{},treeCounts:{},update:()=>({grass:0,trees:0})};
-  const [ground,roughness,detail,road,roadNormal,roadRough,verge,vergeNormal,waterNormal,foliage,impostor,needle,coniferImpostor,stone,stoneNormal,render,renderNormal,slate,slateNormal,openings]=await Promise.all([
+  const loaded=await Promise.allSettled([
     tex(manifest.files.orthophoto||'terrain-color.jpg',THREE.SRGBColorSpace),
     tex('terrain-roughness.png',THREE.NoColorSpace),tex('terrain-detail-normal.png',THREE.NoColorSpace,span/2),
     tex('road-corridor-color.png',THREE.SRGBColorSpace),tex('road-corridor-normal.png',THREE.NoColorSpace),tex('road-corridor-roughness.png',THREE.NoColorSpace),
@@ -206,6 +206,8 @@ export async function applyContext(scene,root,manifest,profile){
     tex('wall-render-color.png',THREE.SRGBColorSpace),tex('wall-render-normal.png',THREE.NoColorSpace),
     tex('roof-slate-color.png',THREE.SRGBColorSpace),tex('roof-slate-normal.png',THREE.NoColorSpace),tex('building-openings.png',THREE.SRGBColorSpace)
   ]);
+  const failed=loaded.find(r=>r.status==='rejected');if(failed)throw failed.reason;
+  const [ground,roughness,detail,road,roadNormal,roadRough,verge,vergeNormal,waterNormal,foliage,impostor,needle,coniferImpostor,stone,stoneNormal,render,renderNormal,slate,slateNormal,openings]=loaded.map(r=>r.value);
   // glTF UV convention applies to generated ground maps; PlaneGeometry foliage convention is conventional.
   for(const t of [foliage,impostor,needle,coniferImpostor]){t.flipY=true;t.needsUpdate=true;}
   // Corridor UVs clamp across the width and repeat along chainage.

@@ -7,3 +7,8 @@ routes/*.buildings.json
 
 .venv/
 __pycache__/
+
+
+# Generated Visual Lab worlds and full-route packs (local artifacts)
+/public/visual-lab/world/
+/public/visual-lab/full-route/

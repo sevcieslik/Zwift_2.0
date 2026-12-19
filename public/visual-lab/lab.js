@@ -1,187 +1,257 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { applyContext, makeSky } from './context.js';
-import { settings } from './quality.mjs';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {applyContext,makeSky} from './context.js';
+import {settings} from './quality.mjs';
+import {validatePack,segmentAt,localSample,validateSegment,SpareCache} from './route-stream.mjs';
 
-const $ = id => document.getElementById(id);
-const params = new URLSearchParams(location.search);
-const mode = params.get('renderer') === 'webgpu' ? 'webgpu' : 'webgl';
-const profile=settings(params),scale=profile.scale;
-const buildVersion = 'R04e';
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10000);
-let debugGroup, sky, proxyTriangles=0, grassTriangles=0, survey = false, sun, shadowCell='';
-const shadows=profile.shadows;
-let contextStats,activeGrass=0,activeTrees=0,benchStats=[];
-let renderer, manifest, running = true, distance = 0, last = 0, fps = 0, frames = [];
-let dirty=true;
-let benchmark = null, benchSeconds=30, startLoad = performance.now(), loadMs = null;
-const speed = 30 / 3.6;
+const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);
+const mode=params.get('renderer')==='webgpu'?'webgpu':'webgl';
+const full=params.get('full')==='1',profile=settings(params),scale=profile.scale,shadows=profile.shadows;
+const buildVersion='R04f',speed=30/3.6;
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,.1,10000);
+const packURL=new URL('./full-route/index.json',location.href);
+let renderer,pack,active,cache,sky,sun,shadowCell='',switching=null,preloadId=null,blockedId=null;
+let total=0,distance=0,running=true,survey=false,qaVisible=false,dirty=true,last=0,fps=0;
+let bench=null,frames=[],benchStats=[],switchStats=[],loadCount=0;
+const controls=['bench','benchFull','play','reset','seek','qa','survey','quality','layer-trees','layer-grass','layer-far','layer-lake','layer-shadows','jump','km'];
+function setControls(disabled){for(const id of controls)$(id).disabled=disabled;}
 function summary(values){
   const a=values.filter(Number.isFinite);return a.length?{mean:a.reduce((s,v)=>s+v,0)/a.length,max:Math.max(...a)}:null;
 }
-const result = (label, values) => {
-  const data = { renderer: label, labVersion: buildVersion, worldVersion: manifest.builder_version,
-    renderScale: scale, threeRevision: THREE.REVISION, dataMode: manifest.data_mode, route: manifest.source.gpx,
-    section: manifest.section, viewport: [window.innerWidth, window.innerHeight],
-    renderSize: [renderer.domElement.width, renderer.domElement.height],
-    worldQA: manifest.qa, contextEnabled: Boolean(manifest.context), vegetationProxyTriangles: proxyTriangles, groundCoverTriangles: grassTriangles,
-    benchmarkSeconds:benchSeconds, benchmarkEndM:distance, shadows, quality:profile.quality, layers:profile.layers,
-    buildingOpeningProxies:manifest.context?.building_openings_proxies||0, treeTypes:manifest.context?.tree_types||{}, treeTypeSource:manifest.context?.tree_type_source_counts||{},
-    treeCountsByTier:contextStats?.treeCounts||{}, treeTrianglesByTier:contextStats?.treeTiers||{},
-    activeGrassTriangles:summary(benchStats.map(a=>a.grass)), activeTreeTriangles:summary(benchStats.map(a=>a.trees)), rendererReportedDrawCalls:summary(benchStats.map(a=>a.calls)),
-    rendererReportedTriangles:summary(benchStats.map(a=>a.tris)),
-    speed_kmh: 30, assetLoadMs: Math.round(loadMs), sampleSeconds: values.reduce((a,b)=>a+b,0)/1000,
-    frames: values.length, fps: 1000*values.length/values.reduce((a,b)=>a+b,0),
-    p95FrameMs: [...values].sort((a,b)=>a-b)[Math.ceil(values.length*0.95)-1] };
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-  a.download = 'svift-'+buildVersion+'-'+mode+'-'+profile.quality+'-'+scale+'x-'+(shadows?'shadows':'no-shadows')+(Object.values(profile.layers).every(Boolean)?'':'-'+Object.entries(profile.layers).filter(([k,v])=>!v).map(([k])=>k+'-off').join('-'))+'.json'; a.click();
+function finishBench(reason='complete'){
+  if(!bench)return;
+  const b=bench;bench=null;running=false;setControls(false);
+  if(!frames.length){$('streamStatus').textContent='Benchmark cancelled: '+reason;return;}
+  const elapsed=frames.reduce((a,v)=>a+v,0),manifest=active.manifest;
+  const data={renderer:mode,labVersion:buildVersion,worldVersion:manifest.builder_version,renderScale:scale,threeRevision:THREE.REVISION,
+    dataMode:manifest.data_mode,route:manifest.source.gpx,section:manifest.section,fullRoutePack:full,
+    globalStartM:b.start,globalEndM:distance,benchmarkEndM:distance,benchmarkSeconds:b.seconds,completion:reason,packReady:pack?.ready_count,
+    loadedSegments:switchStats.slice(b.switchStart),viewport:[window.innerWidth,window.innerHeight],renderSize:[renderer.domElement.width,renderer.domElement.height],
+    worldQA:manifest.qa,contextEnabled:Boolean(manifest.context),vegetationProxyTriangles:active.stats.treeTriangles||0,
+    groundCoverTriangles:active.stats.grassTriangles||0,buildingOpeningProxies:manifest.context?.building_openings_proxies||0,
+    treeTypes:manifest.context?.tree_types||{},treeTypeSource:manifest.context?.tree_type_source_counts||{},
+    treeCountsByTier:active.stats.treeCounts||{},treeTrianglesByTier:active.stats.treeTiers||{},
+    shadows,quality:profile.quality,layers:profile.layers,activeGrassTriangles:summary(benchStats.map(a=>a.grass)),
+    activeTreeTriangles:summary(benchStats.map(a=>a.trees)),rendererReportedDrawCalls:summary(benchStats.map(a=>a.calls)),
+    rendererReportedTriangles:summary(benchStats.map(a=>a.tris)),speed_kmh:30,assetLoadMs:active.loadMs,wallSeconds:(performance.now()-b.t)/1000,
+    sampleSeconds:elapsed/1000,frames:frames.length,fps:1000*frames.length/elapsed,
+    p95FrameMs:[...frames].sort((a,b)=>a-b)[Math.ceil(frames.length*.95)-1]};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download='svift-'+buildVersion+'-'+(full?'route-':'')+mode+'-'+profile.quality+'-'+scale+'x-'+(shadows?'shadows':'no-shadows')+'-'+Math.round(b.start)+'m.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-};
+  $('streamStatus').textContent='Benchmark '+reason+'; report exported.';
+}
 function resize(){
-  dirty=true;const w=window.innerWidth,h=window.innerHeight;
-  if(benchmark){benchmark=null;frames=[];setBenchControls(false);$('msg').textContent+=' | benchmark cancelled (viewport resized)';}
-  renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+  dirty=true;const w=innerWidth,h=innerHeight;
+  if(bench)finishBench('viewport resized');
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   $('resolution').textContent=renderer.domElement.width+' × '+renderer.domElement.height+' render resolution ('+scale+'×)';
 }
-function sample(s){
-  const d=manifest.route.distance_m,p=manifest.route.xyz;
-  s=Math.max(0,Math.min(d.at(-1),s));
-  let lo=0,hi=d.length-1;
-  while(hi-lo>1){const i=(lo+hi)>>1; if(d[i]<=s)lo=i; else hi=i;}
-  const t=(s-d[lo])/(d[hi]-d[lo] || 1);
-  return new THREE.Vector3(...p[lo].map((v,i)=>v+(p[hi][i]-v)*t));
+async function getJSON(url){const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('Missing '+url.pathname);return res.json();}
+async function refreshPack(){
+  const next=validatePack(await getJSON(packURL),buildVersion);
+  if(pack&&(next.config.gpx_sha256!==pack.config.gpx_sha256||JSON.stringify(next.config)!==JSON.stringify(pack.config)))
+    throw Error('Route pack config changed; reload Visual Lab.');
+  pack=next;return next;
+}
+function disposeWorld(world){
+  if(!world)return;scene.remove(world.root);
+  const geometries=new Set(),materials=new Set(),textures=new Set(world.textures);
+  world.root.traverse(o=>{
+    if(o.geometry)geometries.add(o.geometry);
+    if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material]){
+      materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);
+    }
+    if(o.isInstancedMesh)o.dispose();
+  });
+  for(const x of geometries)x.dispose();for(const x of materials)x.dispose();for(const x of textures)x.dispose();
+  world.root.clear();
+}
+async function loadWorld(url,record=null){
+  const t=performance.now(),root=new THREE.Group(),textures=[],world={id:record?.id??0,root,textures,record};
+  try{
+    const manifest=await getJSON(url);world.manifest=manifest;
+    if(record)validateSegment(manifest,pack,record);
+    else if(manifest.schema!=='svift.world/0.1'||manifest.builder_version!==buildVersion)throw Error('Outdated single world; rebuild using world_builder.build.');
+    const base=new URL('.',url),gltf=await new GLTFLoader().loadAsync(new URL(manifest.files.mesh,base).href);root.add(gltf.scene);
+    const debug=new THREE.Group();world.debug=debug;root.add(debug);debug.visible=false;
+    function routeLine(xyz,color,offset=.6){
+      const g=new THREE.BufferGeometry().setFromPoints(xyz.map(([x,y,z])=>new THREE.Vector3(x,y+offset,z)));
+      debug.add(new THREE.Line(g,new THREE.LineBasicMaterial({color})));
+    }
+    routeLine(manifest.route.raw_xyz,0xffa21c,.72);routeLine(manifest.route.xyz,0x33e5fd,.84);
+    for(const l of manifest.road_network?.centreline_xyz||[])routeLine(l,0x86ee83);
+    const markerGeom=new THREE.SphereGeometry(.8,8,6);
+    const mats=[0xff304d,0xe47dff,0xffd531].map(color=>new THREE.MeshBasicMaterial({color}));
+    const used=new Set();
+    (manifest.alignment?.states||manifest.route.xyz.map(()=>({status:'unmatched'}))).forEach((s,i)=>{
+      const off=(manifest.road_network?.candidate_off_surface_m[i]||0)>1e-6;
+      if(s.status==='matched'&&!s.grade_hold&&!off)return;
+      const mat=mats[s.grade_hold?0:off?1:2];used.add(mat);
+      const mark=new THREE.Mesh(markerGeom,mat);mark.position.set(...manifest.route.xyz[i]);mark.position.y+=1.1;debug.add(mark);
+    });
+    for(const m of mats)if(!used.has(m))m.dispose();if(!used.size)markerGeom.dispose();
+    if(manifest.context||manifest.viewshed?.length)
+      world.stats=await applyContext(root,gltf.scene,manifest,profile,base.href,textures);
+    else{
+      world.stats={update:()=>({grass:0,trees:0}),treeTriangles:0,grassTriangles:0};
+      if(manifest.files.orthophoto){
+        const tex=await new THREE.TextureLoader().loadAsync(new URL(manifest.files.orthophoto,base).href);
+        textures.push(tex);tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=false;
+        gltf.scene.traverse(o=>{if(o.isMesh&&o.name==='Terrain'){o.material.map=tex;o.material.color.set(0xffffff);o.material.needsUpdate=true;}});
+      }
+    }
+    world.loadMs=Math.round(performance.now()-t);return world;
+  }catch(e){disposeWorld(world);throw e;}
+}
+async function loadSegment(id){
+  // Index is refreshed so a pack can be generated while the Lab is running.
+  await refreshPack();const rec=pack.segments[id-1];
+  if(!rec||rec.status!=='ready')throw Error('Segment '+id+' not ready ('+(rec?.status||'unknown')+'). '+(rec?.error||'Continue the pack build, then press Play or Jump.'));
+  return loadWorld(new URL(rec.manifest,packURL),rec);
+}
+function worldLabel(){
+  const m=active.manifest;
+  $('msg').textContent=(m.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain':'Real DTM · R04f mapped roads + terrain art')
+    +' | '+mode+' | '+profile.quality+' | '+active.loadMs+' ms load';
+  if(full)$('msg').textContent+=' | segment '+active.id+'/'+pack.total_segments+' · '+pack.ready_count+' ready';
+  if(m.alignment){const a=m.alignment;$('msg').textContent+=' | OSM: '+a.counts.matched+' direct, '+a.counts.transition+' transitions, '+(a.counts.unmatched+a.counts.ambiguous+a.counts.discontinuity)+' unresolved · grade holds '+a.grade_holds;}
+  if(m.road_network)$('msg').textContent+=' | Mapped roads '+(m.road_network.centreline_length_m/1000).toFixed(2)+' km · replay outside proxy asphalt '+m.road_network.candidate_off_surface_stations+' stations (QA)';
+  else $('msg').textContent+=' | GPX road preview only';
+  if(m.context)$('msg').textContent+=' | '+m.context.tree_proxies+' tree / '+m.context.building_proxies+' building proxies / '+(m.context.building_openings_proxies||0)+' facade details';
+  if(m.context?.tree_types)$('msg').textContent+=' | broadleaf '+m.context.tree_types.broadleaf+' / conifer '+m.context.tree_types.conifer;
+  if(m.viewshed?.length)$('msg').textContent+=' | '+(m.qa.viewshed_extent_m/1000).toFixed(1)+' km viewshed';
+  $('attribution').hidden=!(m.context||m.road_network);
+  $('profileInfo').textContent='Trees near/mid/far: '+Object.values(active.stats.treeCounts||{}).join('/')+' | '+Object.entries(profile.layers).filter(([k,v])=>!v).map(([k])=>k+' off').join(', ');
+}
+function activate(world){
+  const previous=active;active=world;scene.add(world.root);world.debug.visible=qaVisible;
+  if(previous)disposeWorld(previous);
+  if(!sky&&(world.manifest.context||world.manifest.viewshed?.length)){sky=makeSky();scene.add(sky);}
+  shadowCell='';sun.shadow.needsUpdate=true;dirty=true;last=0;loadCount++;
+  switchStats.push({id:world.id,atM:distance,loadMs:world.loadMs});worldLabel();
+  $('streamStatus').textContent=full?'Active '+world.id+'/'+pack.total_segments+' · '+loadCount+' scene loads':'Single-section preview';
+}
+function prefetch(){
+  if(!full||switching||!active||distance<active.record.core_end_m-250)return;
+  const id=active.id+1;if(id>pack.segments.length||preloadId===id)return;
+  preloadId=id;
+  cache.prepare(id).then(()=>{if(!switching&&active?.id===id-1)$('streamStatus').textContent='Next segment '+id+' prepared';})
+    .catch(e=>{if(!switching&&active?.id===id-1)$('streamStatus').textContent='Next: '+e.message;});
+}
+function requestSwitch(id){
+  if(switching||blockedId===id)return;
+  const start=performance.now();
+  $('streamStatus').textContent='Loading segment '+id+'…';
+  switching=(async()=>{
+    try{
+      await cache.prepare(id);
+      if(segmentAt(pack,distance).id!==id)return; // scrubbed again: keep only one spare
+      const world=cache.take(id);if(!world)throw Error('Prepared segment unavailable');
+      activate(world);preloadId=null;blockedId=null;
+      $('streamStatus').textContent+=' · transition '+Math.round(performance.now()-start)+' ms';
+    }catch(e){if(segmentAt(pack,distance).id===id){blockedId=id;running=false;finishBench('segment unavailable');$('streamStatus').textContent=e.message;}}
+    finally{switching=null;last=0;dirty=true;}
+  })();
+}
+function seekTo(value){distance=Math.max(0,Math.min(total,Number(value)||0));running=false;blockedId=null;dirty=true;$('seek').value=distance;}
+function updateProgress(){
+  $('seek').value=distance;
+  if(document.activeElement!==$('km'))$('km').value=(distance/1000).toFixed(3);
 }
 function frame(now){
-  const raw=last?now-last:0; last=now;
-  const dt=Math.min(0.1,raw/1000);
-  if(!running&&!benchmark&&!dirty)return;
+  const raw=last?now-last:0;last=now;
+  if(full){
+    const wanted=segmentAt(pack,distance);
+    if(wanted.id!==active.id){requestSwitch(wanted.id);updateProgress();return;}
+  }
+  if(!running&&!bench&&!dirty)return;
   dirty=false;
-  if(benchmark) distance=Math.min(manifest.section.length_m,speed*(now-benchmark)/1000);
-  else if(running) distance=Math.min(manifest.section.length_m,distance+speed*dt);
-  if(distance>=manifest.section.length_m)running=false;
-  const p=sample(distance),target=sample(distance+18);
-  if(target.distanceTo(p)<0.1)target.copy(p).add(p.clone().sub(sample(distance-10)));
-  if(survey){
-    camera.position.copy(p).add(new THREE.Vector3(0,150,45));
-    camera.lookAt(p);
-  }else{
-    camera.position.copy(p).add(new THREE.Vector3(0,1.65,0));
-    target.y+=1.3; camera.lookAt(target);
+  if(running){
+    // Freeze while a scene loads, not a teleport or a wall-clock catch-up.
+    let next=Math.min(total,distance+speed*(bench?raw/1000:Math.min(.1,raw/1000)));
+    if(bench)next=Math.min(next,bench.end);
+    if(full&&segmentAt(pack,next).id!==active.id){
+      if(bench){distance=active.record.core_end_m-1e-5;finishBench();dirty=true;}
+      else{distance=active.record.core_end_m;requestSwitch(segmentAt(pack,distance).id);updateProgress();return;}
+    }else distance=next;
   }
+  if(distance>=total)running=false;
+  const m=active.manifest;
+  const p=new THREE.Vector3(...localSample(m,full?distance:distance+m.section.start_m));
+  const dest=full?distance:distance+m.section.start_m;
+  const target=new THREE.Vector3(...localSample(m,dest+18));
+  if(target.distanceTo(p)<.1)target.copy(p).add(p.clone().sub(new THREE.Vector3(...localSample(m,dest-10))));
+  if(survey){camera.position.copy(p).add(new THREE.Vector3(0,150,45));camera.lookAt(p);}
+  else{camera.position.copy(p).add(new THREE.Vector3(0,1.65,0));target.y+=1.3;camera.lookAt(target);}
   if(sky)sky.position.copy(camera.position);
-  if(shadows&&sun){
+  if(shadows){
     const x=Math.round(p.x/profile.shadowStep)*profile.shadowStep,z=Math.round(p.z/profile.shadowStep)*profile.shadowStep,y=Math.round(p.y/profile.shadowStep)*profile.shadowStep,key=[x,y,z].join(',');
-    if(key!==shadowCell){
-      shadowCell=key;sun.target.position.set(x,y,z);sun.position.set(x+95,y+140,z-75);
-      sun.shadow.needsUpdate=true;
-    }
+    if(key!==shadowCell){shadowCell=key;sun.target.position.set(x,y,z);sun.position.set(x+95,y+140,z-75);sun.shadow.needsUpdate=true;}
   }
-  const active=contextStats?.update(p,survey)||{grass:0,trees:0};activeGrass=active.grass;activeTrees=active.trees;
-  renderer.render(scene,camera);
-  if(raw>0){fps=fps?fps*0.95+1000/raw*0.05:1000/raw;}
-  if(benchmark && raw>0){
-    frames.push(raw);
-    const info=renderer.info?.render;benchStats.push({grass:activeGrass,trees:activeTrees,calls:info?.calls??info?.drawCalls,tris:info?.triangles});
-    if(now-benchmark>=benchSeconds*1000){benchmark=null; result(mode,frames); setBenchControls(false);}
+  const counts=active.stats.update(p,survey);renderer.render(scene,camera);
+  if(raw>0)fps=fps?fps*.95+1000/raw*.05:1000/raw;
+  if(bench&&raw>0){
+    frames.push(raw);const info=renderer.info?.render;benchStats.push({...counts,calls:info?.calls??info?.drawCalls,tris:info?.triangles});
+    if(now-bench.t>=bench.seconds*1000||distance>=bench.end-1e-6)finishBench();
   }
-  $('seek').value=distance;
-  $('stats').textContent=distance.toFixed(0)+' m / '+manifest.section.length_m+' m · '+fps.toFixed(0)+' FPS · 30 km/h | active grass '+Math.round(activeGrass/1000)+'k | trees '+Math.round(activeTrees/1000)+'k tris';
+  updateProgress();
+  $('stats').textContent=distance.toFixed(0)+' m / '+total.toFixed(0)+' m · '+fps.toFixed(0)+' FPS · 30 km/h | active grass '+Math.round((counts.grass||0)/1000)+'k | trees '+Math.round((counts.trees||0)/1000)+'k tris';
+  prefetch();
 }
-function setBenchControls(active){for(const id of ['bench','benchFull','play','reset','seek','qa','survey','quality','layer-trees','layer-grass','layer-far','layer-lake','layer-shadows'])$(id).disabled=active;}
 async function init(){
   if(mode==='webgpu'){
     if(!navigator.gpu)throw Error('WebGPU unavailable. Try Chrome/Edge with a supported GPU.');
-    renderer=new THREE.WebGPURenderer({canvas:$('view'),antialias:true});
-    await renderer.init();
+    renderer=new THREE.WebGPURenderer({canvas:$('view'),antialias:true});await renderer.init();
     if(!renderer.backend?.isWebGPUBackend)throw Error('WebGPU backend not active; fallback is not a valid WebGPU benchmark.');
   }else renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true});
-  renderer.setPixelRatio(scale);
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1;
-  renderer.shadowMap.enabled=shadows;
+  renderer.setPixelRatio(scale);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;renderer.shadowMap.enabled=shadows;
   resize();window.addEventListener('resize',resize);
-  const res=await fetch('./world/manifest.json',{cache:'no-store'});
-  if(!res.ok)throw Error('Build the world first: python -m world_builder.build');
-  manifest=await res.json();
-  if(manifest.schema!=='svift.world/0.1')throw Error('Unsupported world schema.');
-  if(manifest.builder_version!==buildVersion)throw Error('Older world is outdated. Rebuild: python -m world_builder.build --osm-align --osm-context --viewshed 2');
-  const gltf=await new GLTFLoader().loadAsync('./world/'+manifest.files.mesh);
-  scene.add(gltf.scene);
-  // Debug layers are disabled by default and explicitly disabled for benchmarks.
-  debugGroup=new THREE.Group();
-  function routeLine(xyz,color,offset=.6){
-    const geom=new THREE.BufferGeometry().setFromPoints(xyz.map(([x,y,z])=>new THREE.Vector3(x,y+offset,z)));
-    debugGroup.add(new THREE.Line(geom,new THREE.LineBasicMaterial({color})));
-  }
-  routeLine(manifest.route.raw_xyz,0xffa21c,.72);
-  routeLine(manifest.route.xyz,0x33e5fd,.84);
-  for(const line of manifest.road_network?.centreline_xyz||[])routeLine(line,0x86ee83);
-  const markerGeom=new THREE.SphereGeometry(0.8,8,6);
-  const critical=new THREE.MeshBasicMaterial({color:0xff304d});
-  const uncertain=new THREE.MeshBasicMaterial({color:0xffd531});
-  const offRoad=new THREE.MeshBasicMaterial({color:0xe47dff});
-  (manifest.alignment?.states||manifest.route.xyz.map(()=>({status:'unmatched'}))).forEach((s,i)=>{
-    const off=(manifest.road_network?.candidate_off_surface_m[i]||0)>1e-6;
-    if(s.status==='matched'&&!s.grade_hold&&!off)return;
-    const mark=new THREE.Mesh(markerGeom,s.grade_hold?critical:off?offRoad:uncertain);
-    mark.position.set(...manifest.route.xyz[i]);mark.position.y+=1.1;debugGroup.add(mark);
-  });
-  debugGroup.visible=false;scene.add(debugGroup);
-  if(manifest.context||manifest.viewshed?.length){
-    contextStats=await applyContext(scene,gltf.scene,manifest,profile);
-    proxyTriangles=contextStats.treeTriangles;grassTriangles=contextStats.grassTriangles;
-    sky=makeSky();scene.add(sky);
-  }else if(manifest.files.orthophoto){
-    const tex=await new THREE.TextureLoader().loadAsync('./world/'+manifest.files.orthophoto);
-    tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=false;
-    gltf.scene.traverse(o=>{if(o.isMesh&&o.name==='Terrain'){o.material.map=tex;o.material.color.set(0xffffff);o.material.needsUpdate=true;}});
-  }
-  scene.background=new THREE.Color(0xd2d9d8);
-  scene.fog=new THREE.FogExp2(0xcbd5d7,.00055);
+  scene.background=new THREE.Color(0xd2d9d8);scene.fog=new THREE.FogExp2(0xcbd5d7,.00055);
   scene.add(new THREE.HemisphereLight(0xd9e6ef,0x6d6656,1.2));
-  sun=new THREE.DirectionalLight(0xffeed9,2.3);
-  sun.position.set(95,140,-75);scene.add(sun,sun.target);
+  sun=new THREE.DirectionalLight(0xffeed9,2.3);sun.position.set(95,140,-75);scene.add(sun,sun.target);
   if(shadows){sun.castShadow=true;sun.shadow.mapSize.set(profile.shadowSize,profile.shadowSize);
-    Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:300});
-    sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00015;sun.shadow.normalBias=.08;
-    sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
+    Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:300});sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias=-.00015;sun.shadow.normalBias=.08;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;}
+  if(full){
+    await refreshPack();total=pack.length_m;cache=new SpareCache(loadSegment,disposeWorld);
+    const initial=Number(params.get('km')||0)*1000;
+    distance=Math.max(0,Math.min(total,Number.isFinite(initial)?initial:0));
+    const first=segmentAt(pack,distance);const world=await loadSegment(first.id);activate(world);
+    $('benchFull').textContent='Segment benchmark';$('modeLink').textContent='Single-section lab';
+    $('modeLink').href='?renderer='+mode+'&quality='+profile.quality;
+  }else{
+    const world=await loadWorld(new URL('./world/manifest.json',location.href));
+    total=world.manifest.section.length_m;activate(world);
+    $('modeLink').textContent='Full-route lab';$('modeLink').href='?full=1&renderer='+mode+'&quality='+profile.quality;
   }
-  loadMs=performance.now()-startLoad;
-  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · R04e mapped roads + terrain art';
-  $('msg').textContent+=' | '+mode+' | '+profile.quality+' | '+Math.round(loadMs)+' ms load';
-  if(manifest.alignment){
-    const a=manifest.alignment;
-    $('msg').textContent+=' | OSM: '+a.counts.matched+' direct, '+a.counts.transition+' transitions, '+(a.counts.unmatched+a.counts.ambiguous+a.counts.discontinuity)+' unresolved · grade holds '+a.grade_holds;
-  }else $('msg').textContent+=' | GPX replay only';
-  if(manifest.road_network)$('msg').textContent+=' | Mapped roads '+(manifest.road_network.centreline_length_m/1000).toFixed(2)+' km · replay outside proxy asphalt '+manifest.road_network.candidate_off_surface_stations+' stations (QA)';
-  else $('msg').textContent+=' | GPX road preview only';
-  if(manifest.road_network)$('attribution').hidden=false;
-  if(manifest.context){$('msg').textContent+=' | '+manifest.context.tree_proxies+' tree / '+manifest.context.building_proxies+' building proxies / '+(manifest.context.building_openings_proxies||0)+' facade details';$('attribution').hidden=false;}
-
-  if(manifest.context?.tree_types)$('msg').textContent+=' | broadleaf '+manifest.context.tree_types.broadleaf+' / conifer '+manifest.context.tree_types.conifer+' (visual proxies)';
-  if(manifest.context)$('msg').textContent+=' | '+manifest.context.ground_cover_proxies+' tufts | lake candidates '+manifest.qa.lake_candidates;
-  if(manifest.viewshed?.length)$('msg').textContent+=' | '+(manifest.qa.viewshed_extent_m/1000).toFixed(1)+' km viewshed';
-  $('quality').value=profile.quality;
-  $('quality').onchange=e=>{params.set('quality',e.target.value);location.search=params.toString();};
+  $('seek').max=total;$('km').max=total/1000;$('km').value=(distance/1000).toFixed(3);setControls(false);
+  $('quality').value=profile.quality;$('quality').onchange=e=>{params.set('quality',e.target.value);if(full)params.set('km',distance/1000);location.search=params.toString();};
   for(const [key,value] of Object.entries({...profile.layers,shadows})){
-    const control=$('layer-'+key);control.checked=value;
-    control.onchange=e=>{params.set(key,e.target.checked?'1':'0');location.search=params.toString();};
+    const control=$('layer-'+key);control.checked=value;control.onchange=e=>{params.set(key,e.target.checked?'1':'0');if(full)params.set('km',distance/1000);location.search=params.toString();};
   }
-  for(const id of ['quality','layer-trees','layer-grass','layer-far','layer-lake','layer-shadows'])$(id).disabled=false;
-  $('profileInfo').textContent='Trees near/mid/far: '+Object.values(contextStats?.treeCounts||{}).join('/')+' | '+Object.entries(profile.layers).filter(([k,v])=>!v).map(([k])=>k+' off').join(', ');
-  $('seek').max=manifest.section.length_m;
-  $('play').disabled=$('reset').disabled=$('seek').disabled=$('bench').disabled=$('benchFull').disabled=$('qa').disabled=$('survey').disabled=false;
-  $('qa').onclick=()=>{dirty=true;debugGroup.visible=!debugGroup.visible;$('qa').textContent=debugGroup.visible?'Hide QA':'Alignment QA';$('legend').hidden=!debugGroup.visible;};
+  if(full)for(const a of document.querySelectorAll('a[href^="?renderer="]'))a.addEventListener('click',()=>{
+    const u=new URL(a.href);u.searchParams.set('full','1');u.searchParams.set('km',distance/1000);a.href=u.href;
+  });
+  $('qa').onclick=()=>{dirty=true;qaVisible=!qaVisible;active.debug.visible=qaVisible;$('qa').textContent=qaVisible?'Hide QA':'Alignment QA';$('legend').hidden=!qaVisible;};
   $('survey').onclick=()=>{dirty=true;survey=!survey;running=false;$('survey').textContent=survey?'Ride view':'Survey view (QA)';};
-  $('play').onclick=()=>{dirty=true;running=!running;};
-  $('reset').onclick=()=>{distance=0;running=true;};
-  $('seek').oninput=e=>{dirty=true;distance=Number(e.target.value);running=false;};
-  const startBench=seconds=>{benchSeconds=seconds;survey=false;debugGroup.visible=false;$('legend').hidden=true;$('qa').textContent='Alignment QA';$('survey').textContent='Survey view (QA)';distance=0;running=true;frames=[];benchStats=[];benchmark=performance.now();last=benchmark;setBenchControls(true);};
-  $('bench').onclick=()=>startBench(30);$('benchFull').onclick=()=>startBench(manifest.section.length_m/speed);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&benchmark){benchmark=null;frames=[];setBenchControls(false);$('msg').textContent+=' | benchmark cancelled (tab hidden)';}});
+  $('play').onclick=()=>{dirty=true;blockedId=null;running=!running;};
+  $('reset').onclick=()=>{seekTo(0);running=true;};
+  $('seek').oninput=e=>seekTo(e.target.value);
+  $('jump').onclick=()=>seekTo(Number($('km').value)*1000);
+  $('km').onkeydown=e=>{if(e.key==='Enter')$('jump').click();};
+  const startBench=(whole)=>{
+    if(full&&segmentAt(pack,distance).id!==active.id){$('streamStatus').textContent='Wait until selected segment is ready.';return;}
+    if(whole)distance=full?active.record.core_start_m:0;
+    else if(!full)distance=0;
+    const end=Math.min(full?active.record.core_end_m:total,whole?total:distance+30*speed);
+    if(end-distance<1){$('streamStatus').textContent='Move earlier in segment to benchmark.';return;}
+    survey=false;qaVisible=false;active.debug.visible=false;$('legend').hidden=true;$('qa').textContent='Alignment QA';$('survey').textContent='Survey view (QA)';
+    frames=[];benchStats=[];running=true;last=0;bench={start:distance,end,t:performance.now(),seconds:(end-distance)/speed,switchStart:switchStats.length};setControls(true);
+  };
+  $('bench').onclick=()=>startBench(false);$('benchFull').onclick=()=>startBench(true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&bench)finishBench('tab hidden');});
   renderer.setAnimationLoop(frame);
 }
-init().catch(e=>{$('msg').textContent='ERROR: '+e.message;console.error(e);});
-
+init().catch(e=>{$('msg').textContent='ERROR: '+e.message+(full?' · Build with python -m world_builder.route_pack':'');console.error(e);});
