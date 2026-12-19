@@ -105,7 +105,7 @@ function vergeTexture() {
   return t;
 }
 // ---------- Rider model ----------
-function labelSprite(text, color, avatar) {
+export function labelSprite(text, color, avatar) {
   const c = document.createElement('canvas');
   c.width = 384; c.height = 80;
   const g = c.getContext('2d');
@@ -427,3 +427,4 @@ export class World {
     this.fx.render();
   }
 }
+

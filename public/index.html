@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GPX Ride – wspólna jazda klubowa</title>
+  <title>SVIFT – wspólna jazda klubowa</title>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚴</text></svg>" />
   <script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.min.js", "three/addons/": "/vendor/three/examples/jsm/", "@mapbox/vector-tile": "/vendor/vector-tile/index.js", "@mapbox/point-geometry": "/vendor/point-geometry/index.js", "pbf": "/vendor/pbf/index.js" } }</script>
@@ -13,8 +13,8 @@
   <section id="lobby" class="screen">
     <div class="lobby-wrap">
       <header class="topbar">
-        <h1>🚴 GPX Ride</h1>
-        <p><a href="/visual-lab/?full=1&amp;ride=1&amp;renderer=webgl&amp;quality=medium">SVIFT – Snowdonia (test jazdy solo)</a></p>
+        <h1>🚴 SVIFT</h1>
+        <p><a href="/visual-lab/?full=1&amp;renderer=webgl&amp;quality=medium">Visual Lab (tylko QA)</a></p>
         <div id="meChip" class="me-chip hidden"></div>
       </header>
 
@@ -92,7 +92,8 @@
         <div class="ld-bar"><div id="ldBarIn"></div></div>
         <div class="ld-sub" id="ldTiles"></div>
         <button id="ldSkip" class="hidden">Jedź mimo to ▶</button>
-        <div class="ld-note">Zwykle kilka sekund.</div>
+        <button id="ldBack" class="hidden">Wróć do menu</button>
+        <div class="ld-note" id="ldNote">Zwykle kilka sekund.</div>
       </div>
     </div>
 
@@ -110,7 +111,7 @@
 
     <div id="eventBar" class="hidden"></div>
     <div id="camToast" class="hidden"></div>
-    <div id="camHint">🖱 Przeciągnij, aby obrócić kamerę · kółko: przybliż / oddal · C: zmień widok · dwuklik: reset</div>
+    <div id="camHint">C: zmień widok · przytrzymaj Q / E: spójrz przez ramię · kółko: przybliż / oddal</div>
     <div id="banner" class="hidden"></div>
     <div id="draft" class="hidden">🌀 Jedziesz w tunelu</div>
     <div id="segBox" class="panel hidden"></div>
@@ -186,7 +187,7 @@
           <select id="tSpeed"><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="20">×20</option></select></div>
         <div class="row"><input id="tKm" type="number" min="0" step="0.5" placeholder="km" /><button id="tJump" class="small-btn">Skocz do km</button></div>
         <button id="tSprint" class="small-btn">⚡ Test sprintu (8 s)</button>
-        <div class="row"><span class="small">Kamera</span><select id="tView"></select></div>
+        <div class="row"><span class="small">Kamera</span><select id="tView"></select></div><p class="muted small" id="worldEngine"></p>
         <p class="muted small">W trybie testowym jazda nie jest nagrywana.</p>
       </div>
       <p id="trainerStatus" class="muted small">Trener niepodłączony – możesz jechać suwakiem lub strzałkami ↑ ↓</p>

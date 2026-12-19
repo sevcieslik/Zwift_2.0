@@ -1,6 +1,7 @@
 'use strict';
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
@@ -85,7 +86,9 @@ function getRoute(id) {
   const file = path.join(ROUTES_DIR, id + '.gpx');
   if (!fs.existsSync(file)) return null;
   try {
-    const route = buildRoute(fs.readFileSync(file, 'utf8'), id);
+    const gpx = fs.readFileSync(file);
+    const route = buildRoute(gpx.toString('utf8'), id);
+    route.source_sha256 = crypto.createHash('sha256').update(gpx).digest('hex');
     route.id = id;
     // put the GPS track onto the real road (OpenStreetMap), so it matches the painted map and LiDAR
     const roads = osm.loadCached(ROUTES_DIR, id);
@@ -438,3 +441,4 @@ prepareOsm().finally(() => server.listen(PORT, () => {
     setTimeout(() => require('./lib/prewarm').prewarm(routes).catch((e) => console.warn('Rozgrzewanie lidaru:', e.message)), 3000);
   }
 }));
+

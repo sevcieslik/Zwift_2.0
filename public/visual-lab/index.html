@@ -4,7 +4,9 @@
 <script>
   // Three r170 has independent class constructors in its WebGL and WebGPU bundles.
   // Resolve every import (including GLTFLoader) to the same bundle before modules load.
-  const webgpu = new URLSearchParams(location.search).get('renderer') === 'webgpu';
+  const urlParams = new URLSearchParams(location.search);
+  if(urlParams.get('ride')==='1')location.replace('/');
+  const webgpu = urlParams.get('renderer') === 'webgpu';
   const map = document.createElement('script');
   map.type = 'importmap';
   map.textContent = JSON.stringify({imports: {
@@ -42,7 +44,7 @@ body.ride-mode #rideVignette{display:block;position:absolute;inset:0;pointer-eve
 <button id="bench" disabled>30 s benchmark</button><button id="benchFull" disabled>Full route benchmark</button>
 <button id="qa" disabled>Alignment QA</button><button id="survey" disabled>Survey view (QA)</button></p>
 <p><input id="seek" type="range" min="0" max="1000" value="0" disabled></p>
-<p><label>KM <input id="km" type="number" min="0" step="0.001" value="0" style="width:85px" disabled></label><button id="jump" disabled>Jump</button> · <a href="?full=1&amp;ride=1&amp;renderer=webgl&amp;quality=medium" style="color:#b9d6ff">Ride solo</a> · <a id="modeLink" style="color:#b9d6ff" href="?full=1">Full-route lab</a></p><p id="streamStatus"></p>
+<p><label>KM <input id="km" type="number" min="0" step="0.001" value="0" style="width:85px" disabled></label><button id="jump" disabled>Jump</button> · <a href="/" style="color:#b9d6ff">SVIFT Game</a> · <a id="modeLink" style="color:#b9d6ff" href="?full=1">Full-route lab</a></p><p id="streamStatus"></p>
 <p id="legend" hidden>Green: mapped road geometry · Orange: original GPX · Cyan: replay candidate · Yellow: uncertain match · Purple: replay outside asphalt · Red: grade hold</p><p id="stats"></p><p id="resolution"></p><p id="attribution" hidden>Map data: © <a style="color:#b9d6ff" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · OpenMapTiles / OpenFreeMap. Visual proxies.</p><p><a style="color:#b9d6ff" href="?renderer=webgl">WebGL</a> · <a style="color:#b9d6ff" href="?renderer=webgpu">WebGPU</a></p><p>Stress test: <a style="color:#b9d6ff" href="?renderer=webgl&scale=2">WebGL 2×</a> · <a style="color:#b9d6ff" href="?renderer=webgpu&scale=2">WebGPU 2×</a></p></div>
 <div id="rideVignette"></div>
 <div id="rideHud" aria-label="Ride">
@@ -62,7 +64,7 @@ body.ride-mode #rideVignette{display:block;position:absolute;inset:0;pointer-eve
   <details><summary>Ride settings</summary>
    <div class="line"><label>FTP <input id="rideFtp" type="number" min="50" max="600" value="200"></label><label>kg <input id="rideWeight" type="number" min="30" max="200" value="75"></label><label><input id="rideResistance" type="checkbox" disabled> Trainer resistance</label></div>
    <p><small>Space: ride / pause · ↑↓: manual watts · C: camera · hold Q/E: look over shoulder. Gradient is a visual DTM estimate.</small></p>
-   <p><button id="rideExport" disabled>Export ride CSV</button> · <a id="rideQA" href="?full=1&amp;renderer=webgl&amp;quality=medium">Visual QA</a> · <a href="/">Original game</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
+   <p><button id="rideExport" disabled>Export ride CSV</button> · <a id="rideQA" href="?full=1&amp;renderer=webgl&amp;quality=medium">Visual QA</a> · <a href="/">SVIFT Game</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
   </details>
  </div>
 </div>

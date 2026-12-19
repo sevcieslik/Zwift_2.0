@@ -4,11 +4,8 @@ import * as THREE from 'three';
 
 export const VIEWS = [
   { name: 'Za kolarzem', dist: 5.5, pitch: 0.3, yaw: 0, fov: 58, look: 10 },
-  { name: 'Z bliska', dist: 3.0, pitch: 0.2, yaw: 0, fov: 62, look: 8 },
   { name: 'Z boku', dist: 6, pitch: 0.14, yaw: 1.4, fov: 50, look: 1 },
   { name: 'Z przodu', dist: 7, pitch: 0.16, yaw: Math.PI, fov: 50, look: 0 },
-  { name: 'Dron', dist: 70, pitch: 0.7, yaw: 0.35, fov: 55, look: 25 },
-  { name: 'Z góry (mapa)', dist: 900, pitch: 1.45, yaw: 0, fov: 50, look: 0 },
   { name: 'Pierwsza osoba', fpv: true, fov: 72 },
 ];
 
@@ -19,7 +16,7 @@ export class CameraRig extends EventTarget {
   constructor(camera, dom) {
     super();
     this.camera = camera;
-    this.view = 0;
+    this.view = 0; this.shoulder = 0;
     this.uYaw = 0; this.uPitch = 0; this.uZoom = 1;
     this.pos = null;
     this.look = new THREE.Vector3();
@@ -33,8 +30,8 @@ export class CameraRig extends EventTarget {
     });
     dom.addEventListener('pointermove', (e) => {
       if (!drag || drag.id !== e.pointerId) return;
-      this.uYaw -= (e.clientX - drag.x) * 0.005;
-      this.uPitch = Math.max(-0.6, Math.min(1.3, this.uPitch + (e.clientY - drag.y) * 0.004));
+      this.uYaw = Math.max(-.65,Math.min(.65,this.uYaw-(e.clientX-drag.x)*.005));
+      this.uPitch = Math.max(-0.18, Math.min(.24, this.uPitch + (e.clientY - drag.y) * 0.004));
       drag.x = e.clientX; drag.y = e.clientY;
     });
     const end = () => { drag = null; };
@@ -42,29 +39,37 @@ export class CameraRig extends EventTarget {
     dom.addEventListener('pointercancel', end);
     dom.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.uZoom = Math.max(0.3, Math.min(400, this.uZoom * Math.exp(e.deltaY * 0.0012)));
+      this.uZoom = Math.max(.8, Math.min(1.55, this.uZoom * Math.exp(e.deltaY * 0.0012)));
     }, { passive: false });
     dom.addEventListener('dblclick', () => this.reset());
+    window.addEventListener('keydown',e=>{
+      if(e.target?.matches?.('input, select, textarea, [contenteditable]'))return;
+      if(e.code==='KeyQ')this.shoulder=1;
+      if(e.code==='KeyE')this.shoulder=-1;
+    });
+    window.addEventListener('keyup',e=>{if(e.code==='KeyQ'||e.code==='KeyE')this.shoulder=0;});
+    window.addEventListener('blur',()=>{this.shoulder=0;});
   }
 
   get viewName() { return VIEWS[this.view].name; }
   reset() { this.uYaw = 0; this.uPitch = 0; this.uZoom = 1; }
   next() { this.setView((this.view + 1) % VIEWS.length); }
   setView(i) {
+    if(!Number.isInteger(i)||i<0||i>=VIEWS.length)return;
     this.view = i; this.reset();
     this.dispatchEvent(new CustomEvent('view', { detail: VIEWS[i].name }));
   }
-  get fpv() { return !!VIEWS[this.view].fpv; }
+  get fpv() { return !!this.shoulder||!!VIEWS[this.view].fpv; }
 
   /**
    * p: rider position, dir: unit heading (XZ), heightAt(x,z): terrain height, warp: 0..1
    */
   update(dt, p, dir, heightAt, warp = 0, motion = {}) {
-    const v = VIEWS[this.view];
+    const v = this.shoulder?VIEWS.at(-1):VIEWS[this.view];
     const cam = this.camera;
     let fov = v.fov;
     if (v.fpv) {
-      const yaw = this.uYaw, pitch = this.uPitch * 0.8;
+      const yaw = this.shoulder?this.shoulder*2.5:this.uYaw, pitch = this.uPitch * 0.8;
       const d = this._b.copy(dir).applyAxisAngle(UP, yaw);
       this._t.copy(p).addScaledVector(UP, 1.55).addScaledVector(dir, 0.42);
       this._l.copy(this._t).addScaledVector(d, 20).addScaledVector(UP, -1.2 + Math.tan(pitch) * 20);
@@ -72,7 +77,7 @@ export class CameraRig extends EventTarget {
       this.look.copy(this._l);
       fov = lerp(fov, 90, warp);
     } else {
-      const chase = this.view <= 1;
+      const chase = this.view === 0;
       const w = chase ? warp : warp * 0.4;
       const dist = lerp(v.dist * this.uZoom, 2.4, w);
       const pitch = Math.max(-0.15, Math.min(1.5, lerp(v.pitch + this.uPitch, 0.1, w)));
@@ -96,7 +101,7 @@ export class CameraRig extends EventTarget {
     cam.lookAt(this.look);
     // feel of speed: lean into corners and a fine road buzz / shake on fast descents
     const { speed = 0, turn = 0, rough = 0 } = motion;
-    const close = v.fpv || this.view <= 1 ? 1 : this.view <= 3 ? 0.4 : 0;
+    const close = v.fpv || this.view === 0 ? 1 : 0.4;
     const roll = Math.max(-0.12, Math.min(0.12, -turn * speed * 0.03)) * close;
     this.roll = (this.roll || 0) + (roll - (this.roll || 0)) * (1 - Math.exp(-dt * 2.5));
     this.t = (this.t || 0) + dt;
@@ -111,3 +116,4 @@ export class CameraRig extends EventTarget {
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
 }
+

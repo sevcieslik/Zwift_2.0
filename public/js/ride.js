@@ -1,4 +1,5 @@
 import { World } from './world.js';
+import { FocusGate } from '../visual-lab/ride-core.mjs';
 import { RideAudio } from './audio.js';
 import { TIMES, WEATHERS, WINDS } from './atmosphere.js';
 import { QUALITY, setQuality } from './quality.js';
@@ -36,19 +37,35 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   if (res.error) { socket.close(); onError && onError(res.error); return; }
 
   const room = res.room;
-  history.replaceState(null, '', '/?room=' + encodeURIComponent(room.code));
+  const legacyRequested=new URLSearchParams(location.search).get('legacy')==='1';
+  history.replaceState(null, '', '/?room=' + encodeURIComponent(room.code)+(legacyRequested?'&legacy=1':''));
   const [route, config] = await Promise.all([
     fetch('/api/routes/' + encodeURIComponent(room.routeId)).then((r) => r.json()),
     fetch('/api/config').then((r) => r.json()),
   ]);
   routeId = route.id;
 
+  let world;
   $('lobby').classList.add('hidden');
   $('ride').classList.remove('hidden');
+  try{
+    if(route.id==='snowdonia-rally'&&!legacyRequested){
+      const {PackWorld}=await import('./pack-world.js');
+      world=await PackWorld.create($('view'),route,{seed:code});
+    }else world=new World($('view'),route,{lidar:config.lidar,seed:code});
+  }catch(e){
+    socket.emit('room:leave');socket.close();
+    $('ride').classList.add('hidden');$('lobby').classList.remove('hidden');
+    onError?.('Nie można uruchomić świata: '+e.message+' (awaryjny renderer: /?legacy=1)');
+    return;
+  }
   $('roomCode').textContent = room.code;
   $('sDistTotal').textContent = '/ ' + (route.total / 1000).toFixed(1) + ' km';
-
-  const world = new World($('view'), route, { lidar: config.lidar, seed: code });
+  if(world.isPack) {
+    $('worldEngine').textContent='SVIFT R04i · świat '+world.version+' / R04g';
+    $('attrib').textContent='Teren: DTM © Welsh Government / NRW (OGL v3.0) · Drogi: OpenFreeMap © OpenMapTiles, dane © OpenStreetMap';
+  }
+  else $('worldEngine').textContent='Renderer zgodności (legacy)';
   const track = world.track;
   const profileHud = new Profile($('profile'), route);
   const minimap = new MiniMap($('minimap'), route);
@@ -129,6 +146,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     world.resetCamera();
     // jumped somewhere the world isn't loaded yet: wait for it instead of riding in an empty place
     const p = track.sample(state.dist);
+    if(world.isPack)world.ensureDistance(state.dist);
     if (!world.terrain.status(p.x, p.z).ground) startLoading(`km ${(state.dist / 1000).toFixed(1)}`);
   }
   // ---------- Loading screen: don't start riding in an empty world ----------
@@ -140,6 +158,8 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     el.classList.remove('hidden', 'fade');
     $('ldWhere').textContent = where || '';
     $('ldSkip').classList.add('hidden');
+    $('ldBack').classList.toggle('hidden',!world.isPack);
+    $('ldNote').textContent=world.isPack?'Wczytywany jest tylko potrzebny fragment trasy. Brakujące segmenty wymagają dokończenia generatora.':'Zwykle kilka sekund.';
     for (const id of ['ldGround', 'ldObjects']) $(id).classList.remove('done', 'active');
   }
   function endLoading() {
@@ -149,20 +169,21 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     el.classList.add('fade');
     setTimeout(() => { if (!loading.on) el.classList.add('hidden'); }, 650);
   }
-  $('ldSkip').onclick = endLoading;
+  $('ldSkip').onclick = () => { if(!world.isPack)endLoading(); };
   setInterval(() => {
     if (!loading.on) return;
     const s = track.sample(state.dist);
+    if(world.isPack)world.ensureDistance(state.dist);
     const st = world.terrain.status(s.x, s.z);
     const ground = st.ground, objects = st.objects;
     const mark = (id, done, active) => { $(id).classList.toggle('done', done); $(id).classList.toggle('active', !done && active); };
     mark('ldGround', ground, true);
     mark('ldObjects', objects, ground);
     $('ldBarIn').style.width = Math.max(4, Math.round((st.frac ?? (ground ? 1 : 0)) * 80 + (objects ? 20 : 0))) + '%';
-    $('ldTiles').textContent = st.pending ? `pobieram dane: ${st.pending} w kolejce, ${st.loaded} gotowe` : (st.online ? '' : 'brak połączenia z serwerem map – teren zastępczy');
+    $('ldTiles').textContent = world.isPack ? st.message : st.pending ? `pobieram dane: ${st.pending} w kolejce, ${st.loaded} gotowe` : (st.online ? '' : 'brak połączenia z serwerem map – teren zastępczy');
     const el = performance.now() - loading.t0;
-    if (el > 12000) $('ldSkip').classList.remove('hidden');
-    if ((ground && objects && el > 600) || el > 180000) endLoading();
+    if (!world.isPack && el > 12000) $('ldSkip').classList.remove('hidden');
+    if ((ground && objects && el > 600) || (!world.isPack && el > 180000)) endLoading();
   }, 250);
 
   const myAbs = () => state.lap * route.total + state.dist;
@@ -489,19 +510,17 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     location.href = '/';
   };
 
+  $('ldBack').onclick=()=> $('eExit').onclick();
+
   try { localStorage.removeItem('gpxride.terrain'); } catch { /* old Google 3D Tiles setting */ }
+  if(world.isPack)world.ensureDistance(state.dist);
   if (!loading.on) startLoading(state.dist > 100 ? `km ${(state.dist / 1000).toFixed(1)}` : 'Start trasy');
 
   // ---------- Hyper focus (sprint) ----------
-  const powerHist = []; // [t, W]
+  const focusGate = new FocusGate();
   function updateWarp(now) {
-    powerHist.push([now, state.power]);
-    while (powerHist.length && now - powerHist[0][0] > 3000) powerHist.shift();
-    const avg = powerHist.reduce((s, p) => s + p[1], 0) / powerHist.length;
-    const thr = (profile.ftp || 200) * 3;
-    const full = now - powerHist[0][0] > 2500; // at least ~3 s of data
-    if (!state.warpOn && full && avg >= thr && !state.paused) state.warpOn = true;
-    else if (state.warpOn && (avg < thr * 0.85 || state.paused)) state.warpOn = false;
+    state.warpOn = focusGate.update(now, state.power, profile.ftp || 200,
+      !state.paused && !state.loading && !state.finished && !waitingForEvent());
   }
 
   // ---------- Test mode & camera ----------
@@ -565,7 +584,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
 
   // Record 1 sample per second while riding
   setInterval(() => {
-    if (state.paused || waitingForEvent() || state.finished || state.test) return;
+    if (state.paused || state.loading || waitingForEvent() || state.finished || state.test) return;
     if (physics.v < 0.1 && recorder.samples.length === 0) return;
     const s = track.sample(state.dist);
     recorder.add({ x: s.x, y: -s.z, ele: s.ele, power: state.power, hr: state.hr, cadence: state.cadence, speed: physics.v });
@@ -610,6 +629,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     updateWarp(now);
     { const h = track.sample(state.dist); state.headwind = world.atmo.headwind(h.dx, h.dz); }
 
+    if(world.isPack&&!world.ensureDistance(state.dist)&&!loading.on)startLoading('km '+(state.dist/1000).toFixed(2));
     const waiting = waitingForEvent();
     if (wasWaiting && !waiting && isParticipant()) state.elapsed = 0;
     wasWaiting = waiting;
@@ -637,6 +657,10 @@ export async function startRide({ code, routeId, profile, start, onError }) {
           else { state.dist = route.total; state.finished = true; state.finishTime = state.elapsed; physics.v = 0; }
         }
         if (physics.v > 0.1 || state.elapsed > 0) state.elapsed += dt;
+        if(world.isPack&&!world.ensureDistance(state.dist)){
+          if(!loading.on)startLoading('km '+(state.dist/1000).toFixed(2));
+          physics.v=0;
+        }
       } else if (waiting || state.paused || state.loading) physics.v = 0;
     }
   }
@@ -749,6 +773,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   }
 
   addChat({ system: true, text: `Jesteś w przejeździe „${room.code}”. Trasa: ${route.name}. Kliknij ↪ przy kolarzu, aby do niego dołączyć.` });
+  if(world.isPack)addChat({system:true,text:'SVIFT R04i: nowy świat Snowdonii (R04g), odległość, fizyka i zapis pozostają zgodne z trasą pokoju.'});
   addChat({ system: true, text: route.snap ? `Trasa dopasowana do dróg OSM: ${route.snap.coverage}% punktów, średnio ${route.snap.meanOffset} m korekty.` : 'Trasa NIE jest dopasowana do dróg OSM (sprawdź okno serwera).' });
 }
 
