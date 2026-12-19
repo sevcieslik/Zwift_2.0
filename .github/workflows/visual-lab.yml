@@ -28,4 +28,7 @@ jobs:
 
       - run: node scripts/test-visual-quality.mjs
       - run: node scripts/test-route-stream.mjs
+      - run: node scripts/test-ride-pilot.mjs
+      - run: node --input-type=module --check < public/visual-lab/ride-play.js
+      - run: node --input-type=module --check < public/js/ride.js
       - run: python -m world_builder.route_pack --synthetic --viewshed 1 --limit 2

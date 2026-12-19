@@ -1,6 +1,7 @@
 // R04d: generated original foliage and surfaces; not photogrammetry or a surveyed asset inventory.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { materialData, skyData, terrainTint } from './art.mjs';
 import { corridorTier, cellDistanceSquared, cameraTier } from './quality.mjs';
 
 function random(seed) {
@@ -143,10 +144,10 @@ export function makeWoodland(context,foliage,impostor,needle,coniferImpostor,rou
 
 function grassGeometry(variant,blades){
   const rng=random(9331+variant),p=[],c=[],idx=[];
-  const colors=[new THREE.Color(0x5a7039),new THREE.Color(0x80944d),new THREE.Color(0xb2aa6f)];
+  const colors=[new THREE.Color(0x64853e),new THREE.Color(0x92a55b),new THREE.Color(0xa69e60)];
   for(let i=0;i<blades;i++){
     const a=i*2.399963+variant,dx=Math.cos(a),dz=Math.sin(a),x=(rng()-.5)*.45,z=(rng()-.5)*.45;
-    const h=.55+rng()*.48,w=.052+rng()*.036,bend=.16+rng()*.26,s=p.length/3;
+    const h=(variant===2?.54:.70)+rng()*.52,w=(variant===2?.09:.032)+rng()*.034,bend=(variant===2?.38:.19)+rng()*.30,s=p.length/3;
     p.push(x-dz*w,0,z+dx*w,x+dz*w,0,z-dx*w,
       x+dx*bend*.35-dz*w*.6,h*.58,z+dz*bend*.35+dx*w*.6,
       x+dx*bend*.35+dz*w*.6,h*.58,z+dz*bend*.35-dx*w*.6,x+dx*bend,h,z+dz*bend);
@@ -183,6 +184,30 @@ function makeGroundCover(rows,profile){
   }
   return {group,triangles,update};
 }
+function dataTex(im,colorspace,owned,repeat=false){
+  const t=new THREE.DataTexture(im.data,im.width,im.height,THREE.RGBAFormat);
+  t.colorSpace=colorspace;t.flipY=false;t.generateMipmaps=true;
+  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;
+  t.anisotropy=8;if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.needsUpdate=true;owned?.push(t);return t;
+}
+function shadeTerrain(mesh,labelImage,manifest){
+  // Read semantic map at vertex density, nearest only; never alter the map.
+  const canvas=document.createElement('canvas'),size=505;canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(labelImage,0,0,size,size);
+  const labels=ctx.getImageData(0,0,size,size).data;
+  const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal,uv=mesh.geometry.attributes.uv;
+  const o=manifest.origin,span=manifest.grid.extent_m,out=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i);
+    const k=(Math.min(size-1,Math.floor(uv.getX(i)*size))+Math.min(size-1,Math.floor(uv.getY(i)*size))*size)*4;
+    const edge=Math.max(0,Math.min(1,Math.min(x,z,span-x,span-z)/110));
+    const rgb=terrainTint(o.easting+x,z-o.northing,n.getY(i),labels[k],edge);
+    out.set(rgb,i*3);
+  }
+  mesh.geometry.setAttribute('color',new THREE.BufferAttribute(out,3));mesh.material.vertexColors=true;
+}
 export async function applyContext(scene,root,manifest,profile,base="./world/",ownedTextures=[]){
   const context=manifest.context,loader=new THREE.TextureLoader(),span=manifest.grid.extent_m;
   async function tex(file,colorspace,repeat=1){
@@ -196,18 +221,20 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
     if(o.isMesh&&far.has(o.name)){o.visible=profile.layers.far;o.material.color.set(0xffffff);o.material.map=far.get(o.name);o.material.needsUpdate=true;}
   });
   if(!context)return {treeTriangles:0,grassTriangles:0,treeTiers:{},treeCounts:{},update:()=>({grass:0,trees:0})};
+  const art=materialData(),color=(im)=>dataTex(im,THREE.SRGBColorSpace,ownedTextures),normal=(im)=>dataTex(im,THREE.NoColorSpace,ownedTextures);
+  const road=color(art.road),roadNormal=normal(art.roadNormal),roadRough=normal(art.rough),verge=color(art.verge),
+    dryStone=color(art.stone),dryStoneNormal=normal(art.stoneNormal),hedge=color(art.hedge);
   const loaded=await Promise.allSettled([
     tex(manifest.files.orthophoto||'terrain-color.jpg',THREE.SRGBColorSpace),
     tex('terrain-roughness.png',THREE.NoColorSpace),tex('terrain-detail-normal.png',THREE.NoColorSpace,span/2),
-    tex('road-corridor-color.png',THREE.SRGBColorSpace),tex('road-corridor-normal.png',THREE.NoColorSpace),tex('road-corridor-roughness.png',THREE.NoColorSpace),
-    tex('verge-corridor.png',THREE.SRGBColorSpace),tex('verge-corridor-normal.png',THREE.NoColorSpace),
+    tex('verge-corridor-normal.png',THREE.NoColorSpace),
     tex('water-normal.png',THREE.NoColorSpace,1),tex('foliage.png',THREE.SRGBColorSpace),tex('tree-impostor.png',THREE.SRGBColorSpace),tex('needle-foliage.png',THREE.SRGBColorSpace),tex('conifer-impostor.png',THREE.SRGBColorSpace),
     tex('wall-stone-color.png',THREE.SRGBColorSpace),tex('wall-stone-normal.png',THREE.NoColorSpace),
     tex('wall-render-color.png',THREE.SRGBColorSpace),tex('wall-render-normal.png',THREE.NoColorSpace),
-    tex('roof-slate-color.png',THREE.SRGBColorSpace),tex('roof-slate-normal.png',THREE.NoColorSpace),tex('building-openings.png',THREE.SRGBColorSpace),tex('roadside-stone.png',THREE.SRGBColorSpace),tex('roadside-stone-normal.png',THREE.NoColorSpace),tex('roadside-hedge.png',THREE.SRGBColorSpace)
+    tex('roof-slate-color.png',THREE.SRGBColorSpace),tex('roof-slate-normal.png',THREE.NoColorSpace),tex('building-openings.png',THREE.SRGBColorSpace),tex('landcover-class.png',THREE.NoColorSpace)
   ]);
   const failed=loaded.find(r=>r.status==='rejected');if(failed)throw failed.reason;
-  const [ground,roughness,detail,road,roadNormal,roadRough,verge,vergeNormal,waterNormal,foliage,impostor,needle,coniferImpostor,stone,stoneNormal,render,renderNormal,slate,slateNormal,openings,dryStone,dryStoneNormal,hedge]=loaded.map(r=>r.value);
+  const [ground,roughness,detail,vergeNormal,waterNormal,foliage,impostor,needle,coniferImpostor,stone,stoneNormal,render,renderNormal,slate,slateNormal,openings,landcover]=loaded.map(r=>r.value);
   // glTF UV convention applies to generated ground maps; PlaneGeometry foliage convention is conventional.
   for(const t of [foliage,impostor,needle,coniferImpostor]){t.flipY=true;t.needsUpdate=true;}
   // Corridor UVs clamp across the width and repeat along chainage.
@@ -217,7 +244,8 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
     if(!o.isMesh)return;
     if(o.name==='Terrain'){
       o.material.color.set(0xffffff);o.material.map=ground;o.material.roughness=1;o.material.roughnessMap=roughness;
-      o.material.normalMap=detail;o.material.normalScale.set(.43,.43);o.receiveShadow=true;
+      o.material.normalMap=detail;o.material.normalScale.set(.55,.55);o.receiveShadow=true;
+      if(!manifest.files.orthophoto)shadeTerrain(o,landcover.image,manifest);
     }else if(o.name==='Road'||o.name==='RoadVerge'){
       const isRoad=o.name==='Road';o.material.color.set(0xffffff);o.material.map=isRoad?road:verge;
       o.material.normalMap=isRoad?roadNormal:vergeNormal;o.material.normalScale.set(isRoad?.28:.65,isRoad?.28:.65);
@@ -229,7 +257,7 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
     }else if(o.name==='RoadsideWalls'||o.name==='RoadsideHedges'){
       const wall=o.name==='RoadsideWalls';o.material.color.set(0xffffff);
       o.material.map=wall?dryStone:hedge;
-      if(wall){o.material.normalMap=dryStoneNormal;o.material.normalScale.set(.72,.72);}
+      if(wall){o.material.normalMap=dryStoneNormal;o.material.normalScale.set(.57,.57);}
       o.material.roughness=.95;o.material.side=THREE.DoubleSide;o.receiveShadow=true;
       o.castShadow=wall;
     }else if(o.name==='RoadMarkings'){
@@ -253,22 +281,10 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
   return {treeTriangles:trees.triangles,grassTriangles:grass.triangles,treeTiers:trees.trianglesByTier,treeCounts:trees.counts,update:(p,s)=>({grass:grass.update(p,s),trees:trees.update(p,s)})};
 }
 export function makeSky(){
-  const geom=new THREE.SphereGeometry(8500,128,64);
-  const p=geom.attributes.position,colors=new Float32Array(p.count*3);
-  const horizon=new THREE.Color(0xd2d9d8),zenith=new THREE.Color(0x6c98b6),low=new THREE.Color(0xc0caca);
-  const c=new THREE.Color();
-  for(let i=0;i<p.count;i++){
-    const y=p.getY(i)/8500;
-    if(y>=0)c.copy(horizon).lerp(zenith,Math.pow(y,.44));
-    else c.copy(horizon).lerp(low,Math.min(1,-y*3));
-    if(y>.025){
-      const x=p.getX(i)/8500,z=p.getZ(i)/8500;
-      const cloud=Math.max(0,Math.sin(x*13+z*9+Math.sin(y*16))*Math.cos(z*18-x*5)+.35*Math.sin(x*34+z*29)-.33);
-      c.lerp(horizon,Math.min(.55,cloud*.46)*Math.min(1,y*9));
-    }
-    colors[i*3]=c.r;colors[i*3+1]=c.g;colors[i*3+2]=c.b;
-  }
-  geom.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  const sky=new THREE.Mesh(geom,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false}));
+  const im=skyData(),stride=im.width*4,flipped=new Uint8Array(im.data.length);
+  for(let y=0;y<im.height;y++)flipped.set(im.data.subarray(y*stride,(y+1)*stride),(im.height-1-y)*stride);
+  const t=dataTex({...im,data:flipped},THREE.SRGBColorSpace,null);
+  t.wrapS=THREE.RepeatWrapping;
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(8500,64,32),new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false}));
   sky.renderOrder=-1000;sky.frustumCulled=false;return sky;
 }

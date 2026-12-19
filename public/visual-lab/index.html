@@ -15,8 +15,21 @@
 </script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#20282c;color:#eee;font:14px system-ui}canvas{display:block;width:100vw;height:100vh}#panel{position:absolute;top:12px;left:12px;max-width:min(510px,calc(100vw - 24px));padding:14px;background:#172027e8;border:1px solid #68727b;border-radius:8px}h1{font-size:16px;margin:0 0 8px}p{margin:6px 0}button,input{margin:5px 3px}button{padding:6px 10px}#msg{white-space:pre-wrap;max-width:500px}#seek{width:min(320px,70vw)}
+
+body.ride-mode #panel{display:none}#rideHud,#rideVignette{display:none}
+body.ride-mode #rideHud{display:block;position:absolute;inset:0;pointer-events:none}
+body.ride-mode #rideVignette{display:block;position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,transparent 30%,rgba(5,10,18,.91) 100%);}
+#rideMetrics{position:absolute;left:18px;top:18px;max-width:calc(100vw - 36px);background:#10202bdc;color:#f4f8f9;border-radius:13px;padding:16px 19px;display:flex;gap:22px;flex-wrap:wrap;align-items:center;font-variant-numeric:tabular-nums}
+#rideMetrics b{font-size:31px;line-height:1;display:block}#rideMetrics small{font-size:11px;color:#abc1c9;text-transform:uppercase;letter-spacing:.06em}#rideMetrics .secondary b{font-size:20px}
+#rideControls{pointer-events:auto;position:absolute;bottom:20px;left:18px;width:min(510px,calc(100vw - 36px));border-radius:13px;background:#10202be9;color:#edf4f5;padding:13px 16px}
+#rideControls button,#rideControls select,#rideControls input[type=number]{border:1px solid #57717d;background:#273f4b;color:white;padding:8px 10px;border-radius:7px;font:inherit}
+#rideControls button{cursor:pointer}#rideControls button:disabled{opacity:.45;cursor:default}#rideControls #ridePlay{background:#a9d684;color:#142511;font-weight:700;border:0;padding:9px 24px}
+#rideControls a{color:#c7dbef}#rideControls details{margin-top:6px}#rideControls summary{cursor:pointer;color:#c4d2d8;font-size:13px}
+#rideControls .line{display:flex;align-items:center;flex-wrap:wrap;gap:6px}#rideControls .line button{margin:2px 0}#rideControls small{color:#adc3cd}
+#rideStatus{font-size:12px;color:#b9cfd8;margin:4px 0;min-height:1em}#rideDevice{font-size:12px;color:#c2d4de}
+#rideControls input[type=range]{vertical-align:middle;flex:1;min-width:110px}#rideControls input[type=number]{width:78px}#rideControls label{display:inline-flex;gap:5px;align-items:center}#rideControls #rideLeft,#rideControls #rideRight{touch-action:none}
 </style></head><body>
-<canvas id="view"></canvas><div id="panel"><h1>SVIFT / Snowdonia Visual Lab R04g</h1>
+<canvas id="view"></canvas><div id="panel"><h1>SVIFT / Snowdonia Visual Lab R04h</h1>
 <p id="msg">Loading…</p>
 <p><label>Quality <select id="quality" disabled><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label> <span id="profileInfo"></span></p>
 <details><summary>Layer profiling</summary><p>
@@ -29,7 +42,29 @@
 <button id="bench" disabled>30 s benchmark</button><button id="benchFull" disabled>Full route benchmark</button>
 <button id="qa" disabled>Alignment QA</button><button id="survey" disabled>Survey view (QA)</button></p>
 <p><input id="seek" type="range" min="0" max="1000" value="0" disabled></p>
-<p><label>KM <input id="km" type="number" min="0" step="0.001" value="0" style="width:85px" disabled></label><button id="jump" disabled>Jump</button> · <a id="modeLink" style="color:#b9d6ff" href="?full=1">Full-route lab</a></p><p id="streamStatus"></p>
+<p><label>KM <input id="km" type="number" min="0" step="0.001" value="0" style="width:85px" disabled></label><button id="jump" disabled>Jump</button> · <a href="?full=1&amp;ride=1&amp;renderer=webgl&amp;quality=medium" style="color:#b9d6ff">Ride solo</a> · <a id="modeLink" style="color:#b9d6ff" href="?full=1">Full-route lab</a></p><p id="streamStatus"></p>
 <p id="legend" hidden>Green: mapped road geometry · Orange: original GPX · Cyan: replay candidate · Yellow: uncertain match · Purple: replay outside asphalt · Red: grade hold</p><p id="stats"></p><p id="resolution"></p><p id="attribution" hidden>Map data: © <a style="color:#b9d6ff" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · OpenMapTiles / OpenFreeMap. Visual proxies.</p><p><a style="color:#b9d6ff" href="?renderer=webgl">WebGL</a> · <a style="color:#b9d6ff" href="?renderer=webgpu">WebGPU</a></p><p>Stress test: <a style="color:#b9d6ff" href="?renderer=webgl&scale=2">WebGL 2×</a> · <a style="color:#b9d6ff" href="?renderer=webgpu&scale=2">WebGPU 2×</a></p></div>
+<div id="rideVignette"></div>
+<div id="rideHud" aria-label="Ride">
+ <div id="rideMetrics">
+  <div><b id="rideW">0</b><small>watts</small></div>
+  <div><b id="rideSpeed">0.0</b><small>km/h</small></div>
+  <div class="secondary"><b id="rideGrade">0.0%</b><small>gradient</small></div>
+  <div class="secondary"><b id="rideCadence">0</b><small>rpm</small></div>
+  <div class="secondary"><b id="rideDistance">0 km</b><small>distance</small></div>
+  <div class="secondary"><b id="rideTime">00:00:00</b><small>ride time</small></div>
+ </div>
+ <div id="rideControls">
+  <div class="line"><button id="ridePlay" disabled>Ride</button><button id="rideReset" disabled>Restart</button><select id="rideCam" aria-label="Camera"><option value="first">First person</option><option value="third">Third person</option><option value="side">Side view</option><option value="front">Front view</option></select><button id="rideLeft" aria-label="Look left">Q ↶</button><button id="rideRight" aria-label="Look right">E ↷</button></div>
+  <p id="rideStatus">Loading route…</p>
+  <div class="line"><button id="rideConnect" disabled>Connect trainer</button><span id="rideDevice"></span></div>
+  <div class="line"><label for="rideManual">Manual power</label><input id="rideManual" type="range" min="0" max="2000" step="10" value="0"><b id="rideManualValue">0 W</b></div>
+  <details><summary>Ride settings</summary>
+   <div class="line"><label>FTP <input id="rideFtp" type="number" min="50" max="600" value="200"></label><label>kg <input id="rideWeight" type="number" min="30" max="200" value="75"></label><label><input id="rideResistance" type="checkbox" disabled> Trainer resistance</label></div>
+   <p><small>Space: ride / pause · ↑↓: manual watts · C: camera · hold Q/E: look over shoulder. Gradient is a visual DTM estimate.</small></p>
+   <p><button id="rideExport" disabled>Export ride CSV</button> · <a id="rideQA" href="?full=1&amp;renderer=webgl&amp;quality=medium">Visual QA</a> · <a href="/">Original game</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
+  </details>
+ </div>
+</div>
 <script type="module" src="./lab.js"></script></body></html>
 

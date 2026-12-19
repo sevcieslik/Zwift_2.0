@@ -14,6 +14,7 @@
     <div class="lobby-wrap">
       <header class="topbar">
         <h1>🚴 GPX Ride</h1>
+        <p><a href="/visual-lab/?full=1&amp;ride=1&amp;renderer=webgl&amp;quality=medium">SVIFT – Snowdonia (test jazdy solo)</a></p>
         <div id="meChip" class="me-chip hidden"></div>
       </header>
 
@@ -38,9 +39,8 @@
             </div>
             <div class="grid2">
               <label>FTP (W) <input id="pFtp" type="number" min="50" max="600" /></label>
-              <label>Hiper focus od (× FTP) <input id="pSprint" type="number" min="1.2" max="5" step="0.1" /></label>
             </div>
-            <p class="muted small" style="margin:-4px 0 8px">Gdy przez 3 s utrzymasz moc powyżej progu (np. 3 × FTP w sprincie), kamera wchodzi w tryb „hiper focus”.</p>
+            <p class="muted small" style="margin:-4px 0 8px">Efekt sprintu uruchamia się po 3 s przy mocy 3 × FTP.</p>
             <div id="pLook" class="editor"></div>
           </div>
         </div>
@@ -109,7 +109,6 @@
     </div>
 
     <div id="eventBar" class="hidden"></div>
-    <div id="warpLabel">HIPER FOCUS</div>
     <div id="camToast" class="hidden"></div>
     <div id="camHint">🖱 Przeciągnij, aby obrócić kamerę · kółko: przybliż / oddal · C: zmień widok · dwuklik: reset</div>
     <div id="banner" class="hidden"></div>
@@ -250,3 +249,4 @@
   <script type="module" src="/js/main.js"></script>
 </body>
 </html>
+

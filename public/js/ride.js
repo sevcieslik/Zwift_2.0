@@ -498,7 +498,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     powerHist.push([now, state.power]);
     while (powerHist.length && now - powerHist[0][0] > 3000) powerHist.shift();
     const avg = powerHist.reduce((s, p) => s + p[1], 0) / powerHist.length;
-    const thr = (profile.ftp || 200) * (profile.sprintX || 3);
+    const thr = (profile.ftp || 200) * 3;
     const full = now - powerHist[0][0] > 2500; // at least ~3 s of data
     if (!state.warpOn && full && avg >= thr && !state.paused) state.warpOn = true;
     else if (state.warpOn && (avg < thr * 0.85 || state.paused)) state.warpOn = false;
@@ -604,7 +604,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
 
     const trainerLive = trainer.connected && now - trainer.lastData < 3000;
     state.power = trainerLive ? trainer.power : trainer.connected ? 0 : state.manual;
-    if (Date.now() < state.sprintTestUntil) state.power = Math.round((profile.ftp || 200) * (profile.sprintX || 3) * 1.15);
+    if (Date.now() < state.sprintTestUntil) state.power = Math.round((profile.ftp || 200) * 3 * 1.15);
     state.cadence = trainerLive ? trainer.cadence : 0;
     state.hr = hrm.connected ? hrm.hr : 0;
     updateWarp(now);
@@ -751,3 +751,4 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   addChat({ system: true, text: `Jesteś w przejeździe „${room.code}”. Trasa: ${route.name}. Kliknij ↪ przy kolarzu, aby do niego dołączyć.` });
   addChat({ system: true, text: route.snap ? `Trasa dopasowana do dróg OSM: ${route.snap.coverage}% punktów, średnio ${route.snap.meanOffset} m korekty.` : 'Trasa NIE jest dopasowana do dróg OSM (sprawdź okno serwera).' });
 }
+

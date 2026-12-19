@@ -69,7 +69,6 @@ async function editProfile(p, isNew) {
   $('pWeight').value = editing.weight;
   $('pHeight').value = editing.height;
   $('pFtp').value = editing.ftp || 200;
-  $('pSprint').value = editing.sprintX || 3;
   $('pErr').textContent = '';
   show('editProfile');
   await kitsReady;
@@ -90,9 +89,8 @@ $('pSave').onclick = () => {
   if (!name) return ($('pErr').textContent = 'Podaj imię');
   if (!(weight >= 30 && weight <= 200)) return ($('pErr').textContent = 'Waga 30–200 kg');
   if (!(height >= 120 && height <= 220)) return ($('pErr').textContent = 'Wzrost 120–220 cm');
-  const ftp = Number($('pFtp').value), sprintX = Number($('pSprint').value);
+  const ftp = Number($('pFtp').value), sprintX = 3;
   if (!(ftp >= 50 && ftp <= 600)) return ($('pErr').textContent = 'FTP 50–600 W');
-  if (!(sprintX >= 1.2 && sprintX <= 5)) return ($('pErr').textContent = 'Próg hiper focus 1,2–5 × FTP');
   Object.assign(editing, { name, weight, height, ftp, sprintX, appearance: editorApi.get() });
   saveProfile(editing);
   useProfile(editing);
@@ -227,3 +225,4 @@ function renderDraft() {
 }
 
 showPicker();
+
