@@ -15,6 +15,7 @@ from rasterio.transform import Affine
 from pyproj import Transformer
 from PIL import Image
 from world_builder.osm_alignment import extract_bbox
+from world_builder.surface_art import road_maps, architecture_maps, ART_FILES
 
 # Stable semantic IDs; unknown remains distinct from mapped grass.
 CLASSES = ["unknown", "developed", "quarry", "grass", "heath", "scrub", "woods",
@@ -208,14 +209,8 @@ def detail_maps(out,size=512):
         n/=np.linalg.norm(n,axis=-1,keepdims=True)
         Image.fromarray(np.rint((n+1)*127.5).astype(np.uint8)).save(out/file)
     normal(.45*coarse+.30*mid+.15*fine+.10*grain,"terrain-detail-normal.png",4)
-    aggregate=.17*mid+.40*fine+.43*grain
-    gray=79+(aggregate-.5)*53+(coarse-.5)*13
-    road=np.stack([gray*1.015,gray,gray*.98],axis=-1)
-    Image.fromarray(np.clip(road,0,255).astype(np.uint8)).save(out/"road-color.png")
-    normal(aggregate,"road-normal.png",1.5)
-    gravel=90+(mid-.5)*48+(fine-.5)*28+(grain-.5)*20
-    Image.fromarray(np.clip(gravel[...,None]*np.array([1.14,1.06,.91]),0,255).astype(np.uint8)).save(out/"verge-color.png")
-    normal(.5*mid+.35*fine+.15*grain,"verge-normal.png",2.3)
+    road_maps(out,periodic_noise)
+    architecture_maps(out,periodic_noise)
     z,x=np.mgrid[:size,:size]*2*np.pi/size
     ripple=.5*np.sin(19*x+7*z+1.2*np.sin(5*z))+.3*np.sin(11*x-17*z)+.2*np.cos(29*x+11*z)
     normal(ripple,"water-normal.png",.55)
@@ -338,12 +333,13 @@ def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surf
     return [[round(float(x),3),round(float(v),3),round(float(z),3),round(float(s),3),round(float(r),4),int(i%3)]
             for i,((x,z),v,s,r) in enumerate(zip(pts,y,h,a))]
 
-def building_meshes(footprints, heights, step, sample_surface):
+def building_meshes(footprints, heights, step, sample_surface, route=None):
     """Batched building proxies. Rectangular footprints get a simple pitched roof;
     irregular/hole-bearing polygons retain a flat triangulated roof. No measured roof.
     """
     from shapely.ops import split
-    buckets={"BuildingsWalls":([],[],[]),"BuildingsRoofs":([],[],[])}
+    buckets={name:([],[],[]) for name in ("BuildingsWalls","BuildingsRenderWalls","BuildingsRoofs","BuildingsOpenings")}
+    course=LineString(route) if route is not None else None
     def append(name,points,indices,tex=None):
         ps,uv,idx=buckets[name];start=len(ps)
         ps.extend(points);uv.extend(tex if tex is not None else [[p[0]/4,p[2]/4] for p in points])
@@ -355,6 +351,10 @@ def building_meshes(footprints, heights, step, sample_surface):
         ground=sample_surface(heights,ring[:,0],ring[:,1],step)
         bottom=float(np.min(ground))-.2;top=float(np.max(ground))+h
         if top-bottom>100:continue
+        # Material and facade layout are art proxies, not a measured inventory.
+        seed=int(abs(poly.centroid.x*97+poly.centroid.y*63))
+        wall_name="BuildingsRenderWalls" if course is not None and seed%4==0 else "BuildingsWalls"
+        near=course is not None and poly.distance(course)<150
         roof_parts=[poly];ridge=None
         rect=poly.minimum_rotated_rectangle
         if not poly.interiors and rect.geom_type=="Polygon" and poly.area/rect.area>.88:
@@ -378,10 +378,35 @@ def building_meshes(footprints, heights, step, sample_surface):
                 cross=(xy[1,0]-xy[0,0])*(xy[2,1]-xy[0,1])-(xy[1,1]-xy[0,1])*(xy[2,0]-xy[0,0])
                 if abs(cross)<1e-10:continue
                 if cross>0:xy=xy[[0,2,1]]
-                append("BuildingsRoofs",np.column_stack([xy[:,0],roof_y(xy),xy[:,1]]),[0,1,2])
+                roof_uv=None
+                if ridge is not None:
+                    center,v,_,_=ridge;u=np.array([v[1],-v[0]])
+                    roof_uv=np.column_stack([xy@u,xy@v])/4
+                append("BuildingsRoofs",np.column_stack([xy[:,0],roof_y(xy),xy[:,1]]),[0,1,2],roof_uv)
         for r in [poly.exterior,*poly.interiors]:
-            for a,b in zip(r.coords[:-1],r.coords[1:]):
+            for edge_no,(a,b) in enumerate(zip(r.coords[:-1],r.coords[1:])):
                 a=np.asarray(a);b=np.asarray(b)
+                edge=b-a;length=float(np.linalg.norm(edge))
+                if near and r==poly.exterior and length>=2.5 and top-bottom>=2.5:
+                    tangent=edge/length;outward=np.array([tangent[1],-tangent[0]])*.025
+                    # Doors/windows as thin opaque facade panels, not geometry for interiors.
+                    slots=max(1,min(8,int(length/2.8)))
+                    floors=max(1,min(3,int((top-float(np.max(ground)))/2.8)))
+                    eave_ground=float(np.max(sample_surface(heights,np.array([a[0],b[0]]),np.array([a[1],b[1]]),step)))
+                    for floor in range(floors):
+                        for slot in range(slots):
+                            door=(floor==0 and edge_no==seed%max(1,len(r.coords)-1) and slot==slots//2)
+                            width=.95 if door else min(1.1,length/(slots+1)*.60)
+                            panel_h=2.05 if door else 1.15
+                            base_y=eave_ground+.06 if door else eave_ground+.84+floor*2.7
+                            center=length*(slot+1)/(slots+1)
+                            if center-width/2<.3 or center+width/2>length-.3 or base_y+panel_h>top-.22:continue
+                            aa=a+tangent*(center-width/2)+outward;bb=a+tangent*(center+width/2)+outward
+                            # Atlas UV origin top-left; bottom vertices use v near 1.
+                            u0,u1=(.525,.978) if door else (.022,.478)
+                            append("BuildingsOpenings",[[aa[0],base_y,aa[1]],[bb[0],base_y,bb[1]],
+                                   [bb[0],base_y+panel_h,bb[1]],[aa[0],base_y+panel_h,aa[1]]],
+                                   [0,2,1,0,3,2],[[u0,.98],[u1,.98],[u1,.02],[u0,.02]])
                 pairs=[(a,b)]
                 if ridge is not None:
                     center,v,_,_=ridge;da=float((a-center)@v);db=float((b-center)@v)
@@ -391,11 +416,11 @@ def building_meshes(footprints, heights, step, sample_surface):
                     d=float(np.linalg.norm(a-b))
                     if d<1e-5:continue
                     ya,yb=roof_y([a,b]);u0=float(np.dot(a,(b-a)/d))/4;u1=u0+d/4
-                    append("BuildingsWalls",[[a[0],bottom,a[1]],[b[0],bottom,b[1]],
+                    append(wall_name,[[a[0],bottom,a[1]],[b[0],bottom,b[1]],
                                             [b[0],yb,b[1]],[a[0],ya,a[1]]],
                            [0,2,1,0,3,2],[[u0,bottom/4],[u1,bottom/4],[u1,yb/4],[u0,ya/4]])
         count+=1
-    colors={"BuildingsWalls":[.40,.38,.32,1],"BuildingsRoofs":[.115,.13,.14,1]}
+    colors={"BuildingsWalls":[.40,.38,.32,1],"BuildingsRenderWalls":[.65,.61,.53,1],"BuildingsRoofs":[.115,.13,.14,1],"BuildingsOpenings":[.4,.4,.4,1]}
     meshes=[(name,(np.asarray(p),np.asarray(uv),np.asarray(idx)),colors[name])
             for name,(p,uv,idx) in buckets.items() if p]
     return meshes,count
@@ -443,7 +468,7 @@ def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_s
     merged,footprints,stats=collect(options,crs,west,north,span)
     labels=paint_map(merged,span,size)
     save_material_maps(labels,out,span);detail_maps(out)
-    meshes,count=building_meshes(footprints,heights,step,sample_surface)
+    meshes,count=building_meshes(footprints,heights,step,sample_surface,route)
     wood_types=paint_wood_types(merged,labels,span)
     trees=woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,wood_types=wood_types)
     wood_hist={kind:int(np.count_nonzero((wood_types==value)&(labels==CODE["woods"]))) for kind,value in WOOD_TYPE.items()}
@@ -456,17 +481,18 @@ def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_s
     from world_builder.water import lake_planes
     water,levels=lake_planes(merged.get("water"),heights,step,route,road_width,synthetic)
     meshes.extend(water)
+    openings=sum(len(m[1][2])//6 for m in meshes if m[0]=="BuildingsOpenings")
     # Build enough artefact provenance for later engine comparisons.
-    files=["terrain-color.jpg","terrain-roughness.png","landcover-class.png","terrain-detail-normal.png","road-color.png","road-normal.png","verge-color.png","verge-normal.png","water-normal.png","foliage.png","tree-impostor.png","needle-foliage.png","conifer-impostor.png"]
+    files=["terrain-color.jpg","terrain-roughness.png","landcover-class.png","terrain-detail-normal.png","water-normal.png","foliage.png","tree-impostor.png","needle-foliage.png","conifer-impostor.png"]+ART_FILES
     hist=np.bincount(labels.ravel(),minlength=len(CLASSES))
     context={"source":"baked OpenMapTiles / OpenStreetMap","tiles":options["tileSources"],
              "class_ids":CODE,"map_size":size,"class_pixels":{c:int(hist[i]) for c,i in CODE.items()},
              "mapped_fraction":float(1-hist[0]/labels.size),
-             "feature_counts":stats,"building_proxies":count,"tree_proxies":len(trees),"tree_types":proxy_hist,"wood_type_pixels":wood_hist,"tree_type_source_counts":dict(proxy_source),"trees":trees,"ground_cover":ground,"ground_cover_proxies":len(ground),"lake_levels":levels,"woodland_bands":[list(b) for b in WOODLAND_BANDS],
+             "feature_counts":stats,"building_proxies":count,"building_openings_proxies":openings,"tree_proxies":len(trees),"tree_types":proxy_hist,"wood_type_pixels":wood_hist,"tree_type_source_counts":dict(proxy_source),"trees":trees,"ground_cover":ground,"ground_cover_proxies":len(ground),"lake_levels":levels,"woodland_bands":[list(b) for b in WOODLAND_BANDS],
              "texture_sha256":{f:hashlib.sha256((out/f).read_bytes()).hexdigest() for f in files},
              "limitations":["Mapped horizontal footprint/class only. Unknown cover is generic visual base, not mapped grass.",
                             "Lake planes conditional on flat DTM interior QA; otherwise mapped draped material. Stream width assumed 1.5 m. No surveyed water level or hydraulic model.",
-                            "Buildings have simple pitched/flat roof proxies and generalized render_height with 5 m fallback; heights and roof style not surveyed.",
+                            "Buildings have simple pitched/flat roof proxies and generalized render_height with 5 m fallback; stone/render walls, slate and openings are unmapped artistic approximations.",
                             "Woodland trees are deterministic visual proxies inside mapped wood; denser 4.2m / 7.4m / 12.5m spacing by route distance bands; distant proxies approximate groups. Placement, height and species not measured. Explicit leaf_type used where available; untyped woods receive deterministic artistic patch mix, not measured species.",
-                            "Original procedural textures and verge/foliage artwork, not scanned PBR assets or aerial photography."]}
+                            "Original procedural textures and verge/foliage artwork, not scanned PBR assets or aerial photography. Road surface wear is artistic; no inferred markings, engineered grading or surveyed pavement defects."]}
     return context,meshes

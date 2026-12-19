@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const mode = params.get('renderer') === 'webgpu' ? 'webgpu' : 'webgl';
 const profile=settings(params),scale=profile.scale;
-const buildVersion = 'R04c';
+const buildVersion = 'R04d';
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10000);
 let debugGroup, sky, proxyTriangles=0, grassTriangles=0, survey = false, sun, shadowCell='';
@@ -27,7 +27,7 @@ const result = (label, values) => {
     renderSize: [renderer.domElement.width, renderer.domElement.height],
     worldQA: manifest.qa, contextEnabled: Boolean(manifest.context), vegetationProxyTriangles: proxyTriangles, groundCoverTriangles: grassTriangles,
     benchmarkSeconds:benchSeconds, benchmarkEndM:distance, shadows, quality:profile.quality, layers:profile.layers,
-    treeTypes:manifest.context?.tree_types||{}, treeTypeSource:manifest.context?.tree_type_source_counts||{},
+    buildingOpeningProxies:manifest.context?.building_openings_proxies||0, treeTypes:manifest.context?.tree_types||{}, treeTypeSource:manifest.context?.tree_type_source_counts||{},
     treeCountsByTier:contextStats?.treeCounts||{}, treeTrianglesByTier:contextStats?.treeTiers||{},
     activeGrassTriangles:summary(benchStats.map(a=>a.grass)), activeTreeTriangles:summary(benchStats.map(a=>a.trees)), rendererReportedDrawCalls:summary(benchStats.map(a=>a.calls)),
     rendererReportedTriangles:summary(benchStats.map(a=>a.tris)),
@@ -146,13 +146,13 @@ async function init(){
     sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
   }
   loadMs=performance.now()-startLoad;
-  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · R04c mixed woodland + atmosphere';
+  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · R04d road + building materials';
   $('msg').textContent+=' | '+mode+' | '+profile.quality+' | '+Math.round(loadMs)+' ms load';
   if(manifest.alignment){
     const a=manifest.alignment;
     $('msg').textContent+=' | OSM: '+a.counts.matched+' direct, '+a.counts.transition+' transitions, '+(a.counts.unmatched+a.counts.ambiguous+a.counts.discontinuity)+' unresolved · grade holds '+a.grade_holds;
   }else $('msg').textContent+=' | GPX only';
-  if(manifest.context){$('msg').textContent+=' | '+manifest.context.tree_proxies+' tree / '+manifest.context.building_proxies+' building proxies';$('attribution').hidden=false;}
+  if(manifest.context){$('msg').textContent+=' | '+manifest.context.tree_proxies+' tree / '+manifest.context.building_proxies+' building proxies / '+(manifest.context.building_openings_proxies||0)+' facade details';$('attribution').hidden=false;}
 
   if(manifest.context?.tree_types)$('msg').textContent+=' | broadleaf '+manifest.context.tree_types.broadleaf+' / conifer '+manifest.context.tree_types.conifer+' (visual proxies)';
   if(manifest.context)$('msg').textContent+=' | '+manifest.context.ground_cover_proxies+' tufts | lake candidates '+manifest.qa.lake_candidates;

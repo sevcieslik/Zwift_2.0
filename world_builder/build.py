@@ -92,7 +92,7 @@ def terrain_mesh(grid, step):
 
 
 ROAD_CLEARANCE_M = 0.06
-BUILDER_VERSION = "R04c"
+BUILDER_VERSION = "R04d"
 
 
 def smooth_route(route, max_shift=2.0, passes=4):
@@ -175,7 +175,8 @@ def road_mesh(route, grid, step, width):
     coords = coords[used]
     y = sample_surface(grid,coords[:,0],coords[:,1],step)+ROAD_CLEARANCE_M
     p = np.column_stack([coords[:,0],y,coords[:,1]])
-    return p, coords/8, inv.ravel()
+    from world_builder.surface_art import corridor_uv
+    return p, corridor_uv(coords,route,width), inv.ravel()
 
 
 def write_glb(path, meshes):

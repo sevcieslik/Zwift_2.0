@@ -1,4 +1,4 @@
-// R04c: generated original foliage and surfaces; not photogrammetry or a surveyed asset inventory.
+// R04d: generated original foliage and surfaces; not photogrammetry or a surveyed asset inventory.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { corridorTier, cellDistanceSquared, cameraTier } from './quality.mjs';
@@ -196,15 +196,21 @@ export async function applyContext(scene,root,manifest,profile){
     if(o.isMesh&&far.has(o.name)){o.visible=profile.layers.far;o.material.color.set(0xffffff);o.material.map=far.get(o.name);o.material.needsUpdate=true;}
   });
   if(!context)return {treeTriangles:0,grassTriangles:0,treeTiers:{},treeCounts:{},update:()=>({grass:0,trees:0})};
-  const [ground,roughness,detail,road,roadNormal,verge,vergeNormal,waterNormal,foliage,impostor,needle,coniferImpostor]=await Promise.all([
+  const [ground,roughness,detail,road,roadNormal,roadRough,verge,vergeNormal,waterNormal,foliage,impostor,needle,coniferImpostor,stone,stoneNormal,render,renderNormal,slate,slateNormal,openings]=await Promise.all([
     tex(manifest.files.orthophoto||'terrain-color.jpg',THREE.SRGBColorSpace),
     tex('terrain-roughness.png',THREE.NoColorSpace),tex('terrain-detail-normal.png',THREE.NoColorSpace,span/2),
-    tex('road-color.png',THREE.SRGBColorSpace,4),tex('road-normal.png',THREE.NoColorSpace,4),
-    tex('verge-color.png',THREE.SRGBColorSpace,4),tex('verge-normal.png',THREE.NoColorSpace,4),
-    tex('water-normal.png',THREE.NoColorSpace,1),tex('foliage.png',THREE.SRGBColorSpace),tex('tree-impostor.png',THREE.SRGBColorSpace),tex('needle-foliage.png',THREE.SRGBColorSpace),tex('conifer-impostor.png',THREE.SRGBColorSpace)
+    tex('road-corridor-color.png',THREE.SRGBColorSpace),tex('road-corridor-normal.png',THREE.NoColorSpace),tex('road-corridor-roughness.png',THREE.NoColorSpace),
+    tex('verge-corridor.png',THREE.SRGBColorSpace),tex('verge-corridor-normal.png',THREE.NoColorSpace),
+    tex('water-normal.png',THREE.NoColorSpace,1),tex('foliage.png',THREE.SRGBColorSpace),tex('tree-impostor.png',THREE.SRGBColorSpace),tex('needle-foliage.png',THREE.SRGBColorSpace),tex('conifer-impostor.png',THREE.SRGBColorSpace),
+    tex('wall-stone-color.png',THREE.SRGBColorSpace),tex('wall-stone-normal.png',THREE.NoColorSpace),
+    tex('wall-render-color.png',THREE.SRGBColorSpace),tex('wall-render-normal.png',THREE.NoColorSpace),
+    tex('roof-slate-color.png',THREE.SRGBColorSpace),tex('roof-slate-normal.png',THREE.NoColorSpace),tex('building-openings.png',THREE.SRGBColorSpace)
   ]);
   // glTF UV convention applies to generated ground maps; PlaneGeometry foliage convention is conventional.
   for(const t of [foliage,impostor,needle,coniferImpostor]){t.flipY=true;t.needsUpdate=true;}
+  // Corridor UVs clamp across the width and repeat along chainage.
+  for(const t of [road,roadNormal,roadRough,verge,vergeNormal]){t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;}
+  for(const t of [stone,stoneNormal,render,renderNormal,slate,slateNormal]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;}
   root.traverse(o=>{
     if(!o.isMesh)return;
     if(o.name==='Terrain'){
@@ -213,13 +219,23 @@ export async function applyContext(scene,root,manifest,profile){
     }else if(o.name==='Road'||o.name==='RoadVerge'){
       const isRoad=o.name==='Road';o.material.color.set(0xffffff);o.material.map=isRoad?road:verge;
       o.material.normalMap=isRoad?roadNormal:vergeNormal;o.material.normalScale.set(.65,.65);
-      o.material.roughness=.92;o.receiveShadow=true;
+      o.material.roughness=isRoad?1:.96;o.receiveShadow=true;
+      if(isRoad)o.material.roughnessMap=roadRough;
+      else{ // feathered gravel/soil beyond the asphalt; no elevated edge or route change
+        o.material.transparent=true;o.material.depthWrite=false;o.material.alphaTest=.012;
+      }
     }else if(o.name.startsWith('LakeSurface')){
       o.visible=profile.layers.lake;
       waterNormal.wrapS=waterNormal.wrapT=THREE.RepeatWrapping;waterNormal.needsUpdate=true;
       o.material=new THREE.MeshStandardMaterial({color:0x48717b,normalMap:waterNormal,roughness:.22,metalness:.12});
       o.material.normalScale.set(.65,.65);
-    }else if(o.name.startsWith('Buildings')){o.castShadow=true;o.receiveShadow=true;}
+    }else if(o.name.startsWith('Buildings')){
+      const facade=o.name==='BuildingsOpenings',roof=o.name==='BuildingsRoofs',plaster=o.name==='BuildingsRenderWalls';
+      o.material.color.set(0xffffff);
+      o.material.map=facade?openings:roof?slate:plaster?render:stone;
+      if(!facade){o.material.normalMap=roof?slateNormal:plaster?renderNormal:stoneNormal;o.material.normalScale.set(.62,.62);}
+      o.material.roughness=facade?.72:.95;o.castShadow=!facade;o.receiveShadow=true;
+    }
     o.material.needsUpdate=true;
   });
   const trees=makeWoodland({...context,trees:profile.layers.trees?context.trees:[]},foliage,impostor,needle,coniferImpostor,manifest.route.xyz,profile);scene.add(trees.group);
