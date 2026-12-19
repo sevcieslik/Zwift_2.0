@@ -125,3 +125,8 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 - T-45 NOT VERIFIED: real Windows WebGL main game and target GPU FPS, first scene start, test panel, user-selected quality, skip across 1/2km boundaries, random jump to ready/missing segment, return to menu, focus/cameras. No Chromium binary available in hosted session.
 - T-46 NOT VERIFIED: room with two clients/bots, shared position, pacing/drafting, race results, trainer/HR/voice, safe disconnect, GPX/TCX record/export. Check same authoritative room chainage and no recording in test mode.
 - T-47 NOT VERIFIED: full actual route generation and all scene seams; existing R04g build artifacts unchanged.
+
+## R04j
+- T-48 PASS Node: old hard lane snap reproduction and continuous correction near end of road; held line follows replay, ordinary left lane retained; numerical two-wheel contact on sloped plane at three rider scales, local-origin transform. All 5 JS suites PASS. No Python suite rerun (no Python changes; environment lacks pyproj).
+- T-49 PASS numerical audit: five stored R04f synthetic-DTM scene manifests with mapped context, step 0.15m, horizontal max 2.260m -> 0.234m overall; 11 steps >0.5m -> 0. Boundaries at 1000/2000m had correction mismatch below 1e-9m on those fixtures. This is not R04g real-data browser evidence.
+- T-50 NOT VERIFIED: user R04g real build, motion in side/chase/front/FPV at x1 and accelerated speed, wheel contact, true seam visibility; check start/1.3km/slope. Full game UAT still held.

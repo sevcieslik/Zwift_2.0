@@ -1,5 +1,9 @@
 # Change log — Visual Engine V2
 
+## R04j — a920b4bd28f5feff332dbc5f587718ff278818cd
+- Continuous, cached rider lane corrections instead of hard frame-by-frame projection; wheel contact pose; scene camera rebase, no synthetic road buzz in pack game.
+- 5 JS suites PASS; numerical stored fixture audit max 2.260m -> 0.234m per 0.15m sample, no >0.5m increments. Real browser/target UAT pending, no world rebuild.
+
 ## R04i — 49cf3cc0536c35afb0df97bad785e2025c527fa8
 - Unified existing multiplayer game/HUD/test controls with streamed R04g geometry and R04h runtime materials; source-vertex chainage bridge protects legacy gameplay distance.
 - Four cameras, shoulder look, 3× FTP silent focus, bounded scene preload, and explicit missing-segment pause/exit. Visual Lab remains QA. Existing world files untouched.

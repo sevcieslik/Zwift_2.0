@@ -59,3 +59,7 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 - IMPLEMENTED: original game entry and session, streamed R04g geometry/R04h materials, legacy route authoritative for shared state, retained original controls. Four player cameras; explicit legacy fallback; QA remains separate from gameplay.
 - IMPLEMENTED: GPX source-order chainage bridge; 529 compressed anchors, max compression error 0.079675m vs uncompressed derived anchors (not map matching accuracy); only identical GPX content/newline variants accepted.
 - HOLD: visual changes in old weather/sky, true lane correctness/road grade, streaming seams, actual browser/trainer/multiplayer and record/export UAT. No production acceptance.
+
+## R04j — 2026-12-19
+- Owner reported rider jumping. Reproduced abrupt horizontal changes in stored synthetic fixtures: nearest road per frame switched/fell out of eligibility; discontinuous correction also affected sampled terrain height.
+- IMPLEMENTED: deterministic 1m sampled lane correction smoothed over 8m with 6m eligibility taper; legacy replay/physics not changed. Wheel contact pose from existing triangle ground; camera local origin offset translated at scene swap, artificial road buzz disabled for pack game. No bake changes. Real wheel/road contact and visual UAT remain open.

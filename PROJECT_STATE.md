@@ -1,10 +1,11 @@
 # Current project state — 2026-12-19
 
-**R04i current gate: unified SVIFT game candidate**, new R04g world with R04h runtime materials in existing multiplayer game. Engineering regression PASS; actual browser/Windows GPU, trainer, multi-client, activity export and user acceptance NOT VERIFIED. No world rebuild required.
+**R04j current gate: unified SVIFT game candidate, rider continuity fix**, new R04g world with R04h runtime materials in existing multiplayer game. Engineering regression PASS; actual browser/Windows GPU, trainer, multi-client, activity export and user acceptance NOT VERIFIED. No world rebuild required.
 
 - Repository: sevcieslik/Zwift_2.0; branch visual-engine-v2. Main unchanged.
-- Implementation: 49cf3cc0536c35afb0df97bad785e2025c527fa8
-- Checkpoint: docs/checkpoints/2026-12-19_R04i.md
+- Implementation: a920b4bd28f5feff332dbc5f587718ff278818cd
+- Checkpoint: docs/checkpoints/2026-12-19_R04j.md
+- R04j: fixed abrupt lane rematching, wheel-contact pitch/elevation, camera origin translation and disabled artificial road buzz in pack game. Numeric regression passed; real browser UAT pending. No regeneration.
 - Entry: http://localhost:3000/ — select Snowdonia Rally in the original lobby. Other routes and explicit `/?legacy=1` retain compatibility renderer. Visual Lab is QA only; former ride=1 link redirects.
 - Authoritative room/recording/HUD/physics chainage remains 121658.9 m; R04g visuals 122200.40206054566 m. Source-vertex mapping with GPX hash validation and newline-only variants. Do not confuse mapping compression error with navigation accuracy.
 - Existing panels, test manual power/time acceleration/km jump/sprint/bots, profiles, HUD, minimap, trainer, HR, voice, and GPX/TCX code retained. Four camera views, Q/E shoulder look, silent 3× FTP focus after 3s. WebGL reference for unified engine; WebGPU remains diagnostic in QA.

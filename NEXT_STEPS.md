@@ -1,6 +1,6 @@
 # Next steps — 2026-12-19
 
-## R04i — one game, no terrain rebuild
+## R04j — smooth rider motion; one game, no terrain rebuild
 
 Stop the running npm server (Ctrl+C), then:
 ```powershell
@@ -9,7 +9,7 @@ git pull --ff-only
 npm start
 ```
 
-Open http://localhost:3000/ and Ctrl+F5. Select profile and Snowdonia Rally, join/create room. Enable the existing test mode. Manual power, ×1/2/5/20 time, km jump and 8-second sprint stay exposed. Test km 0.35, 0.53, 0.95→1.05, 2.412 (if ready), four cameras C / selector, hold Q/E, 3× FTP sprint with no title, quality change, pause, finish/save/export. Test group with two clients/bots, trainer and HR if available; check GPU/FPS. Distances in game are original gameplay metres, not exact Visual Lab km. Do not accept gameplay as production until those UAT checks pass.
+Open http://localhost:3000/ and Ctrl+F5. Select profile and Snowdonia Rally, join/create room. Enable the existing test mode. First test at normal ×1 speed in side/chase views, near start 0–30 m, around 1.3 km and across the 1/2 km seam; observe both tyre contacts and camera stability. If motion still jumps, capture km, view, speed/time multiplier and a short clip. Other tests below remain pending. Manual power, ×1/2/5/20 time, km jump and 8-second sprint stay exposed. Test km 0.35, 0.53, 0.95→1.05, 2.412 (if ready), four cameras C / selector, hold Q/E, 3× FTP sprint with no title, quality change, pause, finish/save/export. Test group with two clients/bots, trainer and HR if available; check GPU/FPS. Distances in game are original gameplay metres, not exact Visual Lab km. Do not accept gameplay as production until those UAT checks pass.
 
 Do not regenerate already-ready R04g scenes. If more scenes are needed, run original command/config in separate PowerShell:
 ```powershell

@@ -67,3 +67,6 @@
 - Partial packs block driving into missing chunks. One spare is prepared; asset load/upload may cause pauses, full-route scene boundary visibility, trees, memory and FPS must be measured. No world generation needed for this code update.
 - Other routes use legacy compatibility; only Snowdonia has generated new world. Explicit /?legacy=1 recovery. No automatic legacy fallback or synthetic substitution.
 - The R04h standalone solo is superseded by R04i unified entry; earlier holds retained as history.
+
+## R04j
+- Owner observed rider jumping in R04i. Nearest-road discontinuities reproduced in numeric fixtures; fixed spatially, not by altering distance or road geometry. Still possible for replay route itself to wiggle or be outside mapped asphalt; smoothed offsets are approximate and not surveyed. Wheel contact uses conditioned terrain plus surface clearance; rough real DTM and steep slopes remain to be verified. Camera continuity change not browser tested. No R04g rebuild.
