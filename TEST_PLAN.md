@@ -105,3 +105,12 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 - T-41 PASS fixture: actual full GPX and retrieved baked map tiles, synthetic DTM, scenes 1,2,3,62,123 ready (4.200402km, 138824348 bytes), no missing near DTM vertices; 1/2km seam horizontal and vertical sample difference zero, expected ready scenes reused. Remaining local map tiles not installed; not full real build.
 - T-42 PASS software-browser WebGL medium shadows on and WebGPU medium shadows off: preload next, cross 1km continuously, seek 2100m then 500m, explicit unavailable 50km, recover 1500m; no page errors. Software FPS not target performance or visual seamlessness evidence. Last minor validation/error handling checked by tests/syntax.
 - T-43 PENDING real Windows pack and all 123 scenes, near/far DTM coverage, map preflight, seam deviations, visual scene transitions, dense town performance, route-wide grade holds and native target benchmark JSONs.
+
+
+## R04g validation
+| Case | Evidence / status |
+|---|---|
+| Road grade, protected structures, widths / markings / roadside exclusions | 44 Python tests PASS (incl. 4 added); Node import/quality/stream PASS |
+| First 3 synthetic full-route scenes, real mapped context | PASS, 3/123 ready, seam checks at 1/2km 0m H/V |
+| Real DTM, aesthetic and actual device FPS | NOT VERIFIED; owner Windows UAT at km 2.416, review transitions |
+| Browser render | NOT VERIFIED; local Chromium executable absent |

@@ -1,5 +1,9 @@
 # Change log — Visual Engine V2
 
+## R04g — 743af6b469e17302a834f1f7505655c9b3fb85ec
+- Visual road grade fit and bounded terrain blending; class widths and illustrative dash markings, brighter asphalt, dry-stone/hedge proxies.
+- 44 Python tests PASS; Node regressions PASS; first three synthetic pack scenes PASS, 0m replay seam differences. Real DTM/browser/hardware UAT held.
+
 ## R04f — a215af3f1de9a7a9e1267c73bb5bc850186e1b95
 - Resumable full-route pack, 123 padded 1km scenes, shared snapped grid and global chainage, independent mapped roads. Preflight, map-tile repair helper, hashes/status and seam checks.
 - Full-route lab with limited preload, disposal, arbitrary km jump, explicit missing segment state, local benchmarks; single-world preview retained.

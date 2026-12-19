@@ -1,5 +1,22 @@
 # Next steps — 2026-12-19
 
+## R04g — test road grading and Welsh roadside art before full rebuild
+
+Stop npm server and ensure current branch is `visual-engine-v2`. Archive the R04f generated folder outside the repo (do not overwrite an existing archive):
+
+```powershell
+cd C:\Zwift_2.0
+git pull --ff-only
+# Only if the R04f full-route directory exists and destination is unused:
+Move-Item .\public\visual-lab\full-route ..\SVIFT-full-route-R04f
+.\.venv\Scripts\python.exe -m world_builder.route_pack --viewshed 1 --limit 3
+npm start
+```
+
+Open http://localhost:3000/visual-lab/?full=1&renderer=webgl&quality=medium&km=2.416 . Review smoothness, road proportions/paint, walls/hedges, FPS and boundary transitions. After acceptance stop server and rerun pack with `--viewshed 1` (no limit); resumes same R04g config. Missing near tiles: `node scripts/fill-visual-route-tiles.mjs`. Real DTM is mandatory, no silent synthetic substitution. Do not mix builder versions.
+
+## Prior R04f handover (historical)
+
 ## R04f full-route test — Windows
 
 Stop the previous server with Ctrl+C. From the repo root:

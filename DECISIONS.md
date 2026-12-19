@@ -41,3 +41,9 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 | D-026 / 2026-12-19 | Replace regular sinusoidal terrain art with non-periodic, domain-warped multiscale modulation in metre coordinates, reduce near normal intensity. | IMPLEMENTED R04e pilot | Original art, shared near/far coordinate space; fine octaves filtered by pixel size; real mountain/texture seam acceptance pending. |
 
 | D-027 / 2026-12-19 | Expand to full GPX using overlapping 1km core scenes, fixed snapped 4m terrain grid, one active scene plus bounded next preload, global chainage preserved. | IMPLEMENTED R04f test pilot | Full GPX 122.200402km, 123 segments. Resume via index and hashes; explicit missing/failed sections, no synthetic fallback. Visual swaps and performance are not accepted as seamless; single-section lab retained. |
+
+
+## R04g road decisions — 2026-12-19
+- AGREED: Road should feel natural in Wales; do not blindly drape asphalt on irregular DTM. Reference supplied by owner.
+- IMPLEMENTED: bounded visual DTM corridor grading, class widths, independent mapped roads and shared terrain TIN; illustrative markings and intermittent stone/hedge proxies. Not surveyed inventory. No change to GPX distance or game physics.
+- HOLD: real grades, roadside inventory, junction/scene visual continuity and owner UAT.

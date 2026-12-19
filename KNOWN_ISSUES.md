@@ -48,3 +48,9 @@
 
 | I-035 | R04f swaps padded worlds rather than true seamless spatial tile streaming: vegetation/building/weather-independent art, road UVs and far rings can pop; GPU upload may cause stalls. | Real scene-boundary UAT; if needed move to stable world tiles/instancing and persistent asset cache. |
 | I-036 | Full real route not yet generated; missing near map tiles or DTM block individual scenes; far no-data can fail, fixed 4m grid and single far ring may reduce local/far detail. | Preflight exact missing tile list, fetch explicitly, use real DTM, resume. Verify full index ready. Keep explicit data/grade holds. |
+
+
+## R04g holds
+- R04f irregular asphalt: visual grade conditioner implemented and synthetic regressions pass; real DTM grades/appearance still unverified. 2m cap can retain residual bumps, particularly steep or bridge-held areas.
+- Width, paint, hedge and wall placement are artistic proxies, not a road survey or actual barrier inventory. Access gaps and scene phase need visual review. Do not infer traffic controls from this art.
+- Full R04g real route not generated; first three synthetic sections only. Browser executable unavailable; target laptop FPS not verified. Archive R04f pack before rebuilding.
