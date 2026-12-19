@@ -80,3 +80,9 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 - T-30 PASS: additional woodland density, allowed classes, exclusions and cap/determinism; 26 total, 24 executed PASS, 2 full-GPX skips. Pure JS settings/distance/LOD tests and existing module regression PASS.
 - T-31 PASS synthetic software visual smoke: WebGL medium shadows on / WebGPU medium shadows off at 196m/550m, no page errors. WebGL low with layers off yields 0 active grass/tree triangles. Not same-settings parity or hardware benchmark; no real lake candidate present.
 - T-32 NOT VERIFIED: real target R04b build, near/far quality, LOD transitions, shadow and FPS cost, new 30s/full route JSON, real lake plane toggle. See docs/checkpoints/2026-12-19_R04b.md.
+
+## R04c / owner feedback
+
+- T-32 PARTIAL: real R04b screenshot 531m, WebGL medium 1920x911, 28 FPS instant, dense corridor direction approved; no benchmark/full-km or visual release acceptance.
+- T-33 PASS: explicit/overlapping wood type, water exclusion, deterministic unknown mix and position preservation. 25 executed PASS, 2 skipped; JS checks pass. Synthetic WebGL medium shadows on and WebGPU medium shadows off at 531/800m no page errors. Not real hardware parity or performance benchmark. Real R04c target pending.
+- CAM-01 NOT VERIFIED (R07): first/third/side/front and left/right shoulder view, no player-facing drone/long-distance; survey in QA only. Test camera transitions/clipping during ride.

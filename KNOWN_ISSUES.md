@@ -37,3 +37,5 @@
 
 | I-028 | R04b tree density/height, LOD switching and atmospheric fog are artistic approximations | Real 196/550m and full route views; check transitions and shadows. No precise forest inventory; provisional models. |
 | I-029 | Active geometry and engine-reported counts are diagnostics, not GPU timing; no target R04b gain measured | Record matched native profile/flags benchmarks, investigate active adapter; full route and JSON export validation pending. |
+
+| I-030 | Four baked pilot tiles lack explicit leaf type; R04c mixed proxies are artistic only | Preserve distinction in manifest. Investigate verified woodland species/cover sources later; actual R04c target art and FPS not accepted. |

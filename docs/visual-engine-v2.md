@@ -1,4 +1,4 @@
-# SVIFT Visual Engine V2 — checkpoint R04b
+# SVIFT Visual Engine V2 — checkpoint R04c
 
 Goal: naturalistic real-world cycling environment, not stylised low-poly. Keep the existing game and its Bluetooth, physics and multiplayer untouched while comparing renderers.
 
@@ -95,3 +95,7 @@ Optional --viewshed 1/2 extends the near DTM to two stitched outer grid rings (~
 ## R04b woodland atmosphere pilot
 
 Near-map woods use denser 4.2m-spacing candidates, middle/distant 7.4/12.5m with route-distance cap 520m, 4200 max and explicit no-water/road/building restrictions. Original tree prototypes, crossed distant cards, route and rider LOD; grass grouped/camera radius culled. Atmospheric fog softens distant contrast, not an optical blur. Presets ?quality=low/medium/high; independent &trees=0 &grass=0 &shadows=0 &far=0 &lake=0 diagnostics, &scale=0.75/1/2. Toggles reload; benchmark report contains flags and nominal active layer stats, not GPU time. Rebuild from R04a (new texture required). Compare at 196m and 550m, medium native WebGL first. See NEXT_STEPS and checkpoint.
+
+## R04c mixed woodland and camera decision
+
+Explicit leaf type where available, otherwise coherent artistic mixed patches; two original conifer models and matching distant silhouettes retain existing LOD. Rebuild R04c after pulling. New manifest diagnostics separate type source and proxy composition. Final player cameras (R07) first/third/side/front plus both shoulder looks; survey view is QA only, no player-facing drone/long-range view. See REQUIREMENTS and checkpoint.

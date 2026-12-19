@@ -1,6 +1,6 @@
 # Next steps — 2026-12-19
 
-## R04b real target validation
+## R04c real target validation
 
 From repository root on branch visual-engine-v2, stop the running server with Ctrl+C:
 
@@ -14,14 +14,14 @@ npm start
 
 If dependencies missing, run npm ci and install world_builder/requirements.txt in the existing venv. No new dependencies. If real DTM extent/no-data error occurs, retain error and explicitly retry with --viewshed 1, then --viewshed 0 if necessary; do not substitute synthetic data. Outer context may have missing baked tiles, recorded in manifest; the near extent remains strict.
 
-Open http://localhost:3000/visual-lab/?renderer=webgl&quality=medium. Check lake/open country at ~196m and woodland at ~550m (also seek 50/800m). Run 30s benchmark in medium native 1x with shadows on, save JSON. If insufficient frame rate, run Low and optionally &grass=0, &trees=0, &shadows=0 individually (same quality/scale/viewport). Far/lake disabled diagnostic only. &scale=0.75 optional reduced resolution, compare with explicit settings. Full route benchmark afterwards. Desktop WebGL/WebGPU paired runs after stable art. No acceptance inferred. Previous R04a results retained; no need to repeat old matrix. Verify active GPU and consistent power state. See docs/checkpoints/2026-12-19_R04b.md.
+Open http://localhost:3000/visual-lab/?renderer=webgl&quality=medium. Check lake/open country at ~196m and mixed woodland at ~531m and ~800m. Run 30s benchmark in medium native 1x with shadows on, save JSON. If insufficient frame rate, run Low and optionally &grass=0, &trees=0, &shadows=0 individually (same quality/scale/viewport). Far/lake disabled diagnostic only. &scale=0.75 optional reduced resolution, compare with explicit settings. Full route benchmark afterwards. Desktop WebGL/WebGPU paired runs after stable art. No acceptance inferred. Previous R04a results retained; no need to repeat old matrix. Verify active GPU and consistent power state. See docs/checkpoints/2026-12-19_R04b.md.
 
 ## Next independent slices
 
 1. R04b: assess actual distant terrain and shoreline from target evidence, source realistic original/licensed foliage, stone/vernacular building materials, road verges/walls, and refine atmosphere/water, maintaining LOD and rights registry. No art acceptance inferred from synthetic run.
 2. R02b continuation: verify full GPX road alignment and vertical profile, bridge elevations, width/grade; maintain explicit holds. Do not block independent art sourcing.
 3. R05/R06: verify current Unreal/browser support; compare equivalent scene/interchange and select renderer on quality/performance/deployment/maintenance evidence.
-4. R07: original/licensed rider and bike models, animation/IK/cadence/kit customization.
+4. R07: original/licensed rider and bike models, animation/IK/cadence/kit customization; final first-person, third-person, side, front and left/right shoulder look. No player drone/long-distance cameras; survey QA-only.
 5. R08: gameplay/hardware UAT, release/rollback and explicit owner acceptance.
 6. GS01 is deferred. If revisited, consider only opt-in distant visual background with permitted sources and independently measured quality/performance; do not change road or primary engine.
 

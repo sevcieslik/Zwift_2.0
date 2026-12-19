@@ -6,12 +6,14 @@
 - Develop an isolated pilot on a separate branch before integration. Use actual terrain and map evidence when available and explicit synthetic fixtures only for engineering tests.
 - Improve one representative kilometre before scaling to the complete route. Compare browser rendering approaches rather than commit to a renderer without measured evidence.
 - Keep Gaussian splatting deferred; optional future distant scenery experiment only, not the primary road-following scene or renderer.
+- Final ride camera stays near the rider: first-person, third-person, side view, front view and head turn over left/right shoulder. No player-facing drone or long-distance view. Survey/top-down camera stays isolated in development/QA tools only.
 - Maintain durable decisions, checkpoints, test evidence, notes and handovers in this repository.
 
 ## Proposed acceptance targets — not approved release thresholds
 | ID | Requirement / candidate gate | Evidence |
 |---|---|---|
 | VIS-01 | Naturalistic road-level scene: credible geometry, road surface, terrain textures, vegetation, sky, shadows and horizon | Same-position screenshots/video and owner's explicit visual review |
+| CAM-01 | Player camera modes as confirmed above; no drone/long-distance game mode; head turn both shoulders | Actual rider/bike build UAT, camera transition and clipping review; QA survey not exposed in game |
 | GEO-01 | Real, correctly referenced terrain; no unexplained missing vertices, road/terrain holes or unexpected alignment discontinuity | Manifest, map/reference overlay, spatial QA and traversal |
 | GEO-02 | Respect authoritative course geometry, grades and bridge/tunnel flags; flag conflicting or missing evidence rather than invent survey accuracy | Alignment/grade QA and known exceptions |
 | PERF-01 | Browser at approximately 1080p; aim 60 FPS, minimum candidate 30 FPS on agreed hardware/quality level | Repeated comparable warmed runs, P95 frame time, scene version, real render resolution; consider loading and traversal stutter |

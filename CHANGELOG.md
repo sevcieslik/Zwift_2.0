@@ -1,5 +1,9 @@
 # Change log — Visual Engine V2
 
+## R04c — 1de29e73fe744f934b05059a9900ed0ca6d27cdc
+- Original needle-leaf tree variants and distant conifer cards, explicit leaf-type metadata honored, deterministic patch mix otherwise. 25 executed Python PASS, two skipped; synthetic software smoke on both backends. Real R04c target pending.
+- Owner R04b corridor feedback recorded; final rider-relative four camera modes and shoulder look confirmed, QA-only survey; implementation in R07.
+
 ## R04b — 8d2f8d8b040be03216fdf3002af2ca555c94c0f3
 - Dense mapped woodland bands, taller crowns and cheaper distant silhouettes; distance-dependent route/rider LOD and grass spatial culling.
 - Stronger distance haze, subtle sky and canopy variation; quality presets and independent layer profiling, extended benchmark metadata.
