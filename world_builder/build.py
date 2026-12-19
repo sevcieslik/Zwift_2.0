@@ -92,7 +92,7 @@ def terrain_mesh(grid, step):
 
 
 ROAD_CLEARANCE_M = 0.06
-BUILDER_VERSION = "R04d"
+BUILDER_VERSION = "R04e"
 
 
 def smooth_route(route, max_shift=2.0, passes=4):
@@ -107,15 +107,16 @@ def smooth_route(route, max_shift=2.0, passes=4):
     return adjusted
 
 
-def road_mesh(route, grid, step, width):
+def road_mesh(route, grid, step, width, mapped_lines=None):
     """Intersect a buffered centreline with each underlying TIN facet.
 
     Unlike a strip with sampled edge heights, each road triangle lies on exactly
     one terrain triangle, with a small vertical clearance. This is a draped
     surface, NOT surveyed or engineered road grading.
     """
-    footprint = LineString(route).buffer(width/2, cap_style="flat", join_style="round",
-                                        quad_segs=8)
+    from world_builder.road_network import road_footprint
+    lines = [route] if mapped_lines is None else mapped_lines
+    footprint = road_footprint(lines,width,(grid.shape[0]-1)*step if mapped_lines is not None else None)
     if footprint.is_empty or not footprint.is_valid:
         raise ValueError("Invalid road footprint.")
     x0, z0, x1, z1 = footprint.bounds
@@ -125,10 +126,11 @@ def road_mesh(route, grid, step, width):
     # Enumerate cells in each segment's expanded bounding box. The union avoids
     # a giant rectangular search area on diagonal or winding routes.
     cells = set()
-    for a, b in zip(route[:-1], route[1:]):
-        lo = np.maximum(0, np.floor((np.minimum(a,b)-width/2)/step).astype(int))
-        hi = np.minimum(last-1, np.floor((np.maximum(a,b)+width/2)/step).astype(int))
-        cells.update((x,z) for z in range(lo[1],hi[1]+1) for x in range(lo[0],hi[0]+1))
+    for line in lines:
+        for a, b in zip(line[:-1], line[1:]):
+            lo = np.maximum(0, np.floor((np.minimum(a,b)-width/2)/step).astype(int))
+            hi = np.minimum(last-1, np.floor((np.maximum(a,b)+width/2)/step).astype(int))
+            cells.update((x,z) for z in range(lo[1],hi[1]+1) for x in range(lo[0],hi[0]+1))
     if not cells:
         raise ValueError("No terrain cells intersect the road.")
     cell = np.array(sorted(cells), dtype=float)*step
@@ -158,7 +160,14 @@ def road_mesh(route, grid, step, width):
     if not faces.size:
         raise ValueError("No triangles in road mesh.")
     # Stitch shared XY nodes using the precision actually stored in GLB.
-    coords, indices = np.unique(faces.reshape(-1,2).astype(np.float32),axis=0,return_inverse=True)
+    points=faces.reshape(-1,2).astype(np.float32)
+    if mapped_lines is not None:
+        # Clipped mapped roads can touch domain boundary. Store the nearest
+        # in-bounds float32 coordinate rather than rounding outside the TIN.
+        limit=np.float32(last*step)
+        if float(limit)>last*step:limit=np.nextafter(limit,np.float32(-np.inf))
+        points=np.clip(points,0,limit)
+    coords, indices = np.unique(points,axis=0,return_inverse=True)
     coords = coords.astype(float)
     idx = indices.reshape(-1,3)
     v = coords[idx]
@@ -175,8 +184,8 @@ def road_mesh(route, grid, step, width):
     coords = coords[used]
     y = sample_surface(grid,coords[:,0],coords[:,1],step)+ROAD_CLEARANCE_M
     p = np.column_stack([coords[:,0],y,coords[:,1]])
-    from world_builder.surface_art import corridor_uv
-    return p, corridor_uv(coords,route,width), inv.ravel()
+    from world_builder.surface_art import network_uv
+    return p, network_uv(coords,lines,width), inv.ravel()
 
 
 def write_glb(path, meshes):
@@ -258,6 +267,16 @@ def build(args):
         local = np.column_stack([aligned[:,0]-west, north-aligned[:,1]])
     else:
         local = smooth_route(raw_local)
+    mapped_lines=None;road_network=None;road_options=None;footprint=None
+    if getattr(args,"osm_align",False) or getattr(args,"osm_context",False):
+        from world_builder.osm_alignment import extract_bbox
+        from world_builder.road_network import mapped_roads,road_footprint,road_coverage
+        # Road geometry comes from the terrain's map extent, NOT from matched stations.
+        road_options=extract_bbox(crs,[west,north-span,west+span,north],getattr(args,"osm_context",False))
+        mapped_lines,road_network=mapped_roads(road_options,crs,west,north,span)
+        footprint=road_footprint(mapped_lines,args.road_width,span)
+        road_network.update(road_coverage(footprint,raw_local,local))
+        road_network["area_m2"]=float(footprint.area)
     source = args.dem or DEFAULT_DEM
     if args.synthetic:
         z, x = np.mgrid[:size, :size]*step
@@ -270,7 +289,7 @@ def build(args):
     base = float(h.min())
     heights = h-base
     terrain = terrain_mesh(heights, step)
-    road = road_mesh(local, heights, step, args.road_width)
+    road = road_mesh(local, heights, step, args.road_width,mapped_lines)
     # Write manifest last; a failed input cannot silently become a successful real-data build.
     texture = None
     if args.orthophoto:
@@ -285,9 +304,9 @@ def build(args):
     if getattr(args,"osm_context",False):
         from world_builder.context import build_context
         context, context_meshes=build_context(crs,west,north,span,local,args.road_width,
-                                              heights,step,out,sample_surface,synthetic=args.synthetic)
+                                              heights,step,out,sample_surface,options=road_options,synthetic=args.synthetic,road_footprint=footprint)
         meshes.extend(context_meshes)
-        verge=road_mesh(local,heights,step,args.road_width+1.5)
+        verge=road_mesh(local,heights,step,args.road_width+1.5,mapped_lines)
         verge[0][:,1]-=.03
         meshes.append(("RoadVerge",verge,[.36,.33,.27,1]))
     context_triangles=int(sum(len(m[1][2])//3 for m in meshes[2:]))
@@ -303,6 +322,8 @@ def build(args):
     route_xyz = np.column_stack([local[:, 0], path_y, local[:, 1]])
     raw_y = sample_surface(heights, raw_local[:,0], raw_local[:,1], step)+ROAD_CLEARANCE_M
     raw_xyz = np.column_stack([raw_local[:,0],raw_y,raw_local[:,1]])
+    if road_network is not None:
+        road_network["centreline_xyz"]=[np.column_stack([l[:,0],sample_surface(heights,l[:,0],l[:,1],step)+ROAD_CLEARANCE_M,l[:,1]]).tolist() for l in mapped_lines]
     manifest = dict(schema="svift.world/0.1", builder_version=BUILDER_VERSION, data_mode="synthetic" if args.synthetic else "real_dtm",
                     source=dict(gpx=Path(args.gpx).name, gpx_sha256=hashlib.sha256(Path(args.gpx).read_bytes()).hexdigest(),
                                 dem=source, orthophoto=str(args.orthophoto) if args.orthophoto else None),
@@ -310,13 +331,17 @@ def build(args):
                     axes="X=east,Y=up,Z=south; metres", grid=dict(size=size, spacing_m=step, extent_m=span),
                     section=dict(start_m=args.start, length_m=args.length, route_length_m=total, road_width_m=args.road_width),
                     route=dict(distance_m=distances.tolist(), xyz=route_xyz.tolist(), raw_xyz=raw_xyz.tolist()),
-                    alignment=alignment, context=context, viewshed=viewshed,
+                    alignment=alignment, road_network=road_network, context=context, viewshed=viewshed,
                     files=dict(mesh="world.glb", orthophoto=texture,
                                context_textures=list(context["texture_sha256"]) if context else []),
                     qa=dict(dtm_min_m=base, dtm_max_m=float(h.max()), missing_vertices=0,
                             terrain_triangles=int(len(terrain[2])//3), road_triangles=int(len(road[2])//3),
                             max_route_smoothing_m=0.0 if alignment else float(np.linalg.norm(local-raw_local,axis=1).max()),
                             alignment_mode="osm_candidate" if alignment else "smoothed_gpx",
+                            road_geometry_mode="mapped_osm" if road_network else "gpx_preview_only",
+                            mapped_road_lines=road_network["line_count"] if road_network else 0,
+                            mapped_road_length_m=road_network["centreline_length_m"] if road_network else 0,
+                            candidate_off_surface_stations=road_network["candidate_off_surface_stations"] if road_network else None,
                             max_map_shift_m=alignment["max_applied_shift_m"] if alignment else 0.0,
                             grade_holds=alignment["grade_holds"] if alignment else 0,
                             context_triangles=context_triangles,
@@ -330,6 +355,8 @@ def build(args):
                             road_surface_clearance_m=ROAD_CLEARANCE_M),
                     limitations=["Conservative OSM candidate alignment; unmatched and transition stations explicitly retained."
                                  if alignment else "Lightly smoothed GPX horizontal alignment (max 2 m), not OSM-snapped.",
+                                 "Road geometry independent of GPX alignment; candidate replay may leave mapped asphalt. No GPX patch roads."
+                                 if road_network else "Unmapped GPX geometry preview only; not a mapped-world build.",
                                  "Road draped on DTM; no bridge, tunnel, camber or engineered road grading.",
                                  "Mapped context and proxy structures/vegetation; no surveyed height or actual scanned material."
                                  if context else "No vegetation, land-cover or buildings in this build.",
@@ -353,7 +380,7 @@ def main():
     dem.add_argument("--dem", help="Georeferenced DTM GeoTIFF/COG; default is the Welsh DTM.")
     dem.add_argument("--synthetic", action="store_true", help="Explicit offline smoke test; never real data.")
     p.add_argument("--osm-align", action="store_true",
-                   help="Use baked OSM road candidates (requires npm ci); retain unmatched stations and report bridge/tunnel grade holds.")
+                   help="Use independent baked OSM road geometry and candidate GPX alignment; retain unmatched stations and report grade holds.")
     p.add_argument("--osm-context", action="store_true",
                    help="Use local baked OSM mapped context, proxy trees/buildings and procedural material textures.")
     p.add_argument("--viewshed", type=int, choices=[0,1,2], default=0, help="Additional stitched DTM rings; requires complete real DTM ring coverage.")

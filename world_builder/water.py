@@ -4,7 +4,7 @@ import shapely
 from shapely.geometry import LineString
 from world_builder.context import polygon_parts
 
-def lake_planes(water,grid,step,route,road_width,synthetic=False):
+def lake_planes(water,grid,step,route,road_width,synthetic=False,road_footprint=None):
     records=[];meshes=[]
     if water is None:return meshes,records
     for i,poly in enumerate(polygon_parts(water)):
@@ -32,7 +32,7 @@ def lake_planes(water,grid,step,route,road_width,synthetic=False):
                       spread_m=float(p95-p05),visible_sample_fraction=wet_fraction)
         if p95-p05>.8 or wet_fraction<.75:
             record["reason"]="DTM not reliably level; mapped draped proxy retained";continue
-        shape=poly.difference(LineString(route).buffer(road_width/2+1))
+        shape=poly.difference(road_footprint.buffer(1) if road_footprint is not None else LineString(route).buffer(road_width/2+1))
         positions=[];indices=[]
         for piece in polygon_parts(shape):
             for tri in shapely.constrained_delaunay_triangles(piece).geoms:

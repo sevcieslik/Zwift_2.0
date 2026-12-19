@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const mode = params.get('renderer') === 'webgpu' ? 'webgpu' : 'webgl';
 const profile=settings(params),scale=profile.scale;
-const buildVersion = 'R04d';
+const buildVersion = 'R04e';
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10000);
 let debugGroup, sky, proxyTriangles=0, grassTriangles=0, survey = false, sun, shadowCell='';
@@ -111,18 +111,21 @@ async function init(){
   scene.add(gltf.scene);
   // Debug layers are disabled by default and explicitly disabled for benchmarks.
   debugGroup=new THREE.Group();
-  function routeLine(xyz,color){
-    const geom=new THREE.BufferGeometry().setFromPoints(xyz.map(([x,y,z])=>new THREE.Vector3(x,y+0.6,z)));
+  function routeLine(xyz,color,offset=.6){
+    const geom=new THREE.BufferGeometry().setFromPoints(xyz.map(([x,y,z])=>new THREE.Vector3(x,y+offset,z)));
     debugGroup.add(new THREE.Line(geom,new THREE.LineBasicMaterial({color})));
   }
-  routeLine(manifest.route.raw_xyz,0xffa21c);
-  routeLine(manifest.route.xyz,0x33e5fd);
+  routeLine(manifest.route.raw_xyz,0xffa21c,.72);
+  routeLine(manifest.route.xyz,0x33e5fd,.84);
+  for(const line of manifest.road_network?.centreline_xyz||[])routeLine(line,0x86ee83);
   const markerGeom=new THREE.SphereGeometry(0.8,8,6);
   const critical=new THREE.MeshBasicMaterial({color:0xff304d});
   const uncertain=new THREE.MeshBasicMaterial({color:0xffd531});
-  manifest.alignment?.states.forEach((s,i)=>{
-    if(s.status==='matched'&&!s.grade_hold)return;
-    const mark=new THREE.Mesh(markerGeom,s.grade_hold?critical:uncertain);
+  const offRoad=new THREE.MeshBasicMaterial({color:0xe47dff});
+  (manifest.alignment?.states||manifest.route.xyz.map(()=>({status:'unmatched'}))).forEach((s,i)=>{
+    const off=(manifest.road_network?.candidate_off_surface_m[i]||0)>1e-6;
+    if(s.status==='matched'&&!s.grade_hold&&!off)return;
+    const mark=new THREE.Mesh(markerGeom,s.grade_hold?critical:off?offRoad:uncertain);
     mark.position.set(...manifest.route.xyz[i]);mark.position.y+=1.1;debugGroup.add(mark);
   });
   debugGroup.visible=false;scene.add(debugGroup);
@@ -146,12 +149,15 @@ async function init(){
     sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
   }
   loadMs=performance.now()-startLoad;
-  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · R04d road + building materials';
+  $('msg').textContent=manifest.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain': 'Real DTM · R04e mapped roads + terrain art';
   $('msg').textContent+=' | '+mode+' | '+profile.quality+' | '+Math.round(loadMs)+' ms load';
   if(manifest.alignment){
     const a=manifest.alignment;
     $('msg').textContent+=' | OSM: '+a.counts.matched+' direct, '+a.counts.transition+' transitions, '+(a.counts.unmatched+a.counts.ambiguous+a.counts.discontinuity)+' unresolved · grade holds '+a.grade_holds;
-  }else $('msg').textContent+=' | GPX only';
+  }else $('msg').textContent+=' | GPX replay only';
+  if(manifest.road_network)$('msg').textContent+=' | Mapped roads '+(manifest.road_network.centreline_length_m/1000).toFixed(2)+' km · replay outside proxy asphalt '+manifest.road_network.candidate_off_surface_stations+' stations (QA)';
+  else $('msg').textContent+=' | GPX road preview only';
+  if(manifest.road_network)$('attribution').hidden=false;
   if(manifest.context){$('msg').textContent+=' | '+manifest.context.tree_proxies+' tree / '+manifest.context.building_proxies+' building proxies / '+(manifest.context.building_openings_proxies||0)+' facade details';$('attribution').hidden=false;}
 
   if(manifest.context?.tree_types)$('msg').textContent+=' | broadleaf '+manifest.context.tree_types.broadleaf+' / conifer '+manifest.context.tree_types.conifer+' (visual proxies)';

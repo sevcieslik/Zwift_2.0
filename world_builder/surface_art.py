@@ -10,9 +10,22 @@ def corridor_uv(coords, route, width, repeat_m=ROAD_REPEAT_M):
     U runs across width, V follows geometric centreline at metre scale.
     At overlapping route sections nearest segment wins; geometry QA unchanged.
     """
-    coords=np.asarray(coords,dtype=float);route=np.asarray(route,dtype=float)
-    start=route[:-1];delta=np.diff(route,axis=0)
-    lengths=np.linalg.norm(delta,axis=1);chain=np.r_[0.,np.cumsum(lengths[:-1])]
+    return network_uv(coords,[route],width,repeat_m)
+
+def network_uv(coords,lines,width,repeat_m=ROAD_REPEAT_M):
+    """Nearest mapped segment; independent chainage per contiguous map line.
+    No implicit segment between separate road lines. Junction UVs are approximate.
+    """
+    coords=np.asarray(coords,dtype=float)
+    starts=[];deltas=[];lens=[];chains=[]
+    for route in lines:
+        route=np.asarray(route,dtype=float)
+        delta=np.diff(route,axis=0);lengths=np.linalg.norm(delta,axis=1)
+        if not len(lengths):continue
+        starts.append(route[:-1]);deltas.append(delta);lens.append(lengths)
+        chains.append(np.r_[0.,np.cumsum(lengths[:-1])])
+    if not starts:raise ValueError("Empty road network")
+    start,delta,lengths,chain=map(np.concatenate,(starts,deltas,lens,chains))
     valid=lengths>1e-8
     if not valid.any() or width<=0 or repeat_m<=0:raise ValueError("Invalid corridor UV parameters")
     start,delta,lengths,chain=start[valid],delta[valid],lengths[valid],chain[valid]

@@ -33,10 +33,10 @@ function main(){
     sources.push({ref,sha256:createHash('sha256').update(bytes).digest('hex')});
     if(!bytes.length)continue;
     const t=new VectorTile(new PbfReader(bytes));
+    const tileBounds=[x/n*360-180,lat(y+1),(x+1)/n*360-180,lat(y)];
     if(includeContext){
       // The vector tile helper groups polygon rings into proper GeoJSON
       // Polygon/MultiPolygon structures; keep holes and tile ownership.
-      const tileBounds=[x/n*360-180,lat(y+1),(x+1)/n*360-180,lat(y)];
       for(const kind of ['landcover','landuse','water','waterway','building']){
         const l=t.layers[kind];
         if(!l)continue;
@@ -58,7 +58,7 @@ function main(){
       let j=0;
       for(const line of f.loadGeometry()){
         const coordinates=line.map(v=>[(x+v.x/layer.extent)/n*360-180,lat(y+v.y/layer.extent)]);
-        if(coordinates.length>=2)roads.push({id:ref+':'+i+':'+j,properties:p,coordinates});
+        if(coordinates.length>=2)roads.push({id:ref+':'+i+':'+j,properties:p,coordinates,tileBounds});
         j++;
       }
     }

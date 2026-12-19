@@ -215,7 +215,7 @@ export async function applyContext(scene,root,manifest,profile){
     if(!o.isMesh)return;
     if(o.name==='Terrain'){
       o.material.color.set(0xffffff);o.material.map=ground;o.material.roughness=1;o.material.roughnessMap=roughness;
-      o.material.normalMap=detail;o.material.normalScale.set(.63,.63);o.receiveShadow=true;
+      o.material.normalMap=detail;o.material.normalScale.set(.43,.43);o.receiveShadow=true;
     }else if(o.name==='Road'||o.name==='RoadVerge'){
       const isRoad=o.name==='Road';o.material.color.set(0xffffff);o.material.map=isRoad?road:verge;
       o.material.normalMap=isRoad?roadNormal:vergeNormal;o.material.normalScale.set(.65,.65);

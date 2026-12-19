@@ -163,24 +163,48 @@ def random_field(rng, n, size):
     a=rng.integers(0,256,(n,n),dtype=np.uint8)
     return np.asarray(Image.fromarray(a).resize((size,size),Image.Resampling.BICUBIC),dtype=np.float32)/255-0.5
 
+def world_noise(x,z,cell,seed,angle=.53):
+    """Non-periodic, rotated smooth value noise; same metre coordinates give
+    the same value regardless of raster extent, origin or sampling grid."""
+    c,s=np.float32(np.cos(angle)),np.float32(np.sin(angle))
+    u=(x*c+z*s)/cell;v=(-x*s+z*c)/cell
+    i=np.floor(u).astype(np.int32);j=np.floor(v).astype(np.int32)
+    a=(u-i).astype(np.float32);b=(v-j).astype(np.float32)
+    a=a*a*(3-2*a);b=b*b*(3-2*b)
+    def value(i,j):
+        h=(i.astype(np.uint32)*np.uint32(0x9e3779b1)) ^ (j.astype(np.uint32)*np.uint32(0x85ebca77)) ^ np.uint32(seed)
+        h=(h^(h>>16))*np.uint32(0x7feb352d)
+        h=(h^(h>>15))*np.uint32(0x846ca68b)
+        return ((h^(h>>16))>>8).astype(np.float32)/16777216-.5
+    return ((1-a)*(1-b)*value(i,j)+a*(1-b)*value(i+1,j)+
+            (1-a)*b*value(i,j+1)+a*b*value(i+1,j+1))
+
+def terrain_modulation(x,z,pixel_m):
+    """Organic domain-warped octaves; suppress detail smaller than texels."""
+    w1=world_noise(x,z,57,241,.39);w2=world_noise(x,z,63,713,1.02)
+    u=x+23*w1;v=z+23*w2
+    n=.24*world_noise(u,v,68,158,.72)+.16*world_noise(u,v,25,367,1.16)
+    # Continuous world coordinates and coarse fields match all ring origins.
+    for cell,amp,seed,angle in ((9,.10,1035,.19),(3,.065,273,.96),(1,.025,847,.48)):
+        weight=np.clip((cell/pixel_m-1)/3,0,1)
+        if weight>0:n+=amp*weight*world_noise(u,v,cell,seed,angle)
+    fleck=np.maximum(0,world_noise(u,v,14,497,1.34)+.16)
+    return n,fleck
+
 def save_cover_color(labels,path,span,offset_x=0,offset_z=0):
-    """Metre-scaled, shared near/far art modulation; no aerial source implied."""
+    """Original non-periodic terrain colour, not orthophoto."""
     size=labels.shape[0]
     x=(np.arange(size,dtype=np.float32)+.5)*span/size+offset_x
     z=(np.arange(size,dtype=np.float32)+.5)*span/size+offset_z
     xx,zz=x[None,:],z[:,None]
-    n=(.13*np.sin(xx/19+np.sin(zz/27))*np.cos(zz/23+np.sin(xx/31))+
-       .09*np.cos(xx/7+zz/9)*np.sin(zz/13-xx/17)+.035*np.sin(xx/1.6+np.sin(zz/2.2))*np.cos(zz/2.7))
+    n,fleck=terrain_modulation(xx,zz,span/size)
     wet=np.isin(labels,[CODE["water"],CODE["stream_proxy"]]);n[wet]*=.08
     rgb=PALETTE[labels]*(1+n[...,None])
     dry=np.isin(labels,[CODE[k] for k in ("grass","heath","scrub","unknown")])
-    fleck=np.maximum(0,np.sin(xx/11+zz/29)*np.sin(zz/8-xx/19))*dry
-    rgb+=fleck[...,None]*np.array([18,9,-5],dtype=np.float32)
-    # Broad canopy mottling in mapped woods, including beyond geometry corridor.
-    # Metre-space variation across rings; no invented woodland outside its label.
-    canopy=(.09*np.sin(xx/3.3+np.sin(zz/4.1))*np.cos(zz/3.7)+
-            .06*np.sin(xx/1.9+zz/2.8))*(labels==CODE["woods"])
-    rgb+=canopy[...,None]*np.array([49,58,38],dtype=np.float32)
+    rgb+=(fleck*dry)[...,None]*np.array([26,14,-8],dtype=np.float32)
+    # No periodic stripe or checker; mapped woodland only.
+    canopy=world_noise(xx,zz,5,319,.83)*(labels==CODE["woods"])*min(1.,5/(span/size))
+    rgb+=canopy[...,None]*np.array([25,32,20],dtype=np.float32)
     Image.fromarray(np.clip(rgb,0,255).astype(np.uint8)).save(path,quality=92,subsampling=0)
 
 def save_material_maps(labels,out,span=None):
@@ -293,7 +317,7 @@ def conifer_textures(out,size=512):
         d.polygon([(int(x*size),int(yy*size)) for x,yy in pts],fill=c)
     im.save(out/"conifer-impostor.png")
 
-def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,limit=20000):
+def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,limit=20000,road_footprint=None):
     """Restrict deterministic grass tufts to near-road non-water, non-building pixels."""
     rng=np.random.default_rng(91243)
     d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(route,axis=0),axis=1))]
@@ -311,6 +335,7 @@ def ground_cover_instances(labels,span,route,road_width,heights,step,sample_surf
     pts=pts[mask];cl=cl[mask]
     geom=LineString(route);distance=shapely.distance(geom,shapely.points(pts))
     mask=(distance>road_width/2+1.15)&(distance<23)
+    if road_footprint is not None:mask&=~shapely.intersects(road_footprint.buffer(1.15),shapely.points(pts))
     if footprints:
         blocked=shapely.union_all([p for p,_ in footprints]).buffer(.5)
         mask&=~shapely.intersects(blocked,shapely.points(pts))
@@ -427,12 +452,13 @@ def building_meshes(footprints, heights, step, sample_surface, route=None):
 
 WOODLAND_BANDS=((0,70,4.2),(70,180,7.4),(180,520,12.5))
 
-def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,max_trees=4200,wood_types=None):
+def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,max_trees=4200,wood_types=None,road_footprint=None):
     """Mapped wood only; close canopy density, increasingly coarse distant proxies."""
     rng=np.random.default_rng(28817);size=labels.shape[0]
     if not np.any(labels==CODE["woods"]):return []
     geom=LineString(route)
     blocked=shapely.union_all([p for p,_ in footprints]).buffer(2) if footprints else None
+    road_blocked=road_footprint.buffer(3) if road_footprint is not None else None
     rows=[]
     for near,far,spacing in WOODLAND_BANDS:
         z,x=np.mgrid[spacing/2:span:spacing,spacing/2:span:spacing]
@@ -444,6 +470,7 @@ def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,
         qp=shapely.points(points);dist=shapely.distance(geom,qp)
         keep=(dist>road_width/2+3)&(dist>=near)&(dist<far)
         if blocked is not None:keep&=~shapely.intersects(blocked,qp)
+        if road_blocked is not None:keep&=~shapely.intersects(road_blocked,qp)
         points=points[keep];dist=dist[keep]
         if not len(points):continue
         y=sample_surface(heights,points[:,0],points[:,1],step)
@@ -463,23 +490,23 @@ def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,
     rows.sort(key=lambda r:r[0])
     return [row for _,row in rows[:max_trees]]
 
-def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_surface,options=None,size=2048,synthetic=False):
+def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_surface,options=None,size=2048,synthetic=False,road_footprint=None):
     options=options if options is not None else extract_bbox(crs,[west,north-span,west+span,north],True)
     merged,footprints,stats=collect(options,crs,west,north,span)
     labels=paint_map(merged,span,size)
     save_material_maps(labels,out,span);detail_maps(out)
     meshes,count=building_meshes(footprints,heights,step,sample_surface,route)
     wood_types=paint_wood_types(merged,labels,span)
-    trees=woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,wood_types=wood_types)
+    trees=woodland_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,wood_types=wood_types,road_footprint=road_footprint)
     wood_hist={kind:int(np.count_nonzero((wood_types==value)&(labels==CODE["woods"]))) for kind,value in WOOD_TYPE.items()}
     proxy_hist={"broadleaf":sum(r[5]<3 for r in trees),"conifer":sum(r[5]>=3 for r in trees)}
     proxy_source=Counter()
     for r in trees:
         x,z=np.clip(np.floor(np.array([r[0],r[2]])*size/span).astype(int),0,size-1)
         proxy_source[next(k for k,v in WOOD_TYPE.items() if v==wood_types[z,x])]+=1
-    ground=ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints)
+    ground=ground_cover_instances(labels,span,route,road_width,heights,step,sample_surface,footprints,road_footprint=road_footprint)
     from world_builder.water import lake_planes
-    water,levels=lake_planes(merged.get("water"),heights,step,route,road_width,synthetic)
+    water,levels=lake_planes(merged.get("water"),heights,step,route,road_width,synthetic,road_footprint=road_footprint)
     meshes.extend(water)
     openings=sum(len(m[1][2])//6 for m in meshes if m[0]=="BuildingsOpenings")
     # Build enough artefact provenance for later engine comparisons.
