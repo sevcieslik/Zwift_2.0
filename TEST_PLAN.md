@@ -114,3 +114,8 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 | First 3 synthetic full-route scenes, real mapped context | PASS, 3/123 ready, seam checks at 1/2km 0m H/V |
 | Real DTM, aesthetic and actual device FPS | NOT VERIFIED; owner Windows UAT at km 2.416, review transitions |
 | Browser render | NOT VERIFIED; local Chromium executable absent |
+
+
+## R04h
+- 44 Python tests PASS; four Node regression scripts PASS including pilot art/cache, pack compatibility, power/grade, stale input and focus gate. Syntax PASS.
+- Owner R04g real screenshot: 58 FPS instantaneous, 191ms load; not R04h benchmark. R04h real browser, trainer, resistance, camera and FPS UAT NOT VERIFIED. Test manual start/stop, Focus 3× actual configured FTP for 3s (manual input), no label, cameras and scene transitions while route generation resumes.

@@ -1,12 +1,12 @@
 # Current project state — 2026-12-19
 
-**R04g current gate:** code + 44 unit tests and first 3 offline synthetic pack scenes validated; real DTM and visual/hardware UAT pending. Road grade conditioning, class widths, illustrative paint and Welsh roadside proxies; see checkpoint. R04f history below is retained, not current build instructions.
+**R04h current gate:** existing R04g packs remain valid; playable solo and runtime materials implemented and tested offline. Real browser/hardware, multiplayer integration and user UAT pending. No DTM rebuild for this version.
 
 - Project: SVIFT Visual Engine V2; repository: sevcieslik/Zwift_2.0.
 - Active branch: visual-engine-v2. Baseline main commit: 5fc104810538c7e4c810be2995b275c636604f99.
-- Latest implementation commit: 743af6b469e17302a834f1f7505655c9b3fb85ec (R04g); documentation checkpoint separate.
+- Latest implementation commit: c3f680438818191ddb1a95c547c34739243898eb (R04h renderer / R04g world); documentation checkpoint separate.
 - Working method: SVIFT Working Agreement v0.1, published in docs/project/WORKING_AGREEMENT.md.
-- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04g.md.
+- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04h.md.
 - Owner: repository owner. AI role: technical lead, developer and validation assistant. Owner is final visual/UAT/release approver.
 - Target pilot: first 1,000 m of routes/snowdonia-rally.gpx; full route approximately 122.2 km. Real Welsh DTM, EPSG:27700, metres, GLB local X=east, Y=up, Z=south. Ground data and build under public/visual-lab/world are not checked into Git.
 

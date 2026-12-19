@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## R04h — c3f680438818191ddb1a95c547c34739243898eb
+- Separate art version from immutable R04g pack; runtime original material/sky/slope tint refinements without regeneration.
+- Playable solo mode: existing trainer, physics, rider, four view presets, over-shoulder look, CSV; fixed 3× FTP focus and no focus label in legacy/new play. QA kept.
+- 44 Python tests + Node regression PASS; browser, trainer, FPS and owner UAT held.
+
 ## R04g — 743af6b469e17302a834f1f7505655c9b3fb85ec
 - Visual road grade fit and bounded terrain blending; class widths and illustrative dash markings, brighter asphalt, dry-stone/hedge proxies.
 - 44 Python tests PASS; Node regressions PASS; first three synthetic pack scenes PASS, 0m replay seam differences. Real DTM/browser/hardware UAT held.

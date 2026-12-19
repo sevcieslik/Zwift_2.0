@@ -47,3 +47,9 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 - AGREED: Road should feel natural in Wales; do not blindly drape asphalt on irregular DTM. Reference supplied by owner.
 - IMPLEMENTED: bounded visual DTM corridor grading, class widths, independent mapped roads and shared terrain TIN; illustrative markings and intermittent stone/hedge proxies. Not surveyed inventory. No change to GPX distance or game physics.
 - HOLD: real grades, roadside inventory, junction/scene visual continuity and owner UAT.
+
+
+## R04h — 2026-12-19
+- AGREED: avoid regeneration for art changes; playable riding now, 3× FTP focus and no text.
+- IMPLEMENTED: version world geometry separately from renderer; R04h accepts R04g packs. Solo ride reuses existing physics/trainer/rider, manual fallback, camera set, test CSV; no drone in play mode, legacy and QA separate.
+- HOLD: real hardware, actual browser appearance/performance, multiplayer and official activity recording integration.

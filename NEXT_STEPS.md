@@ -1,5 +1,26 @@
 # Next steps — 2026-12-19
 
+## R04h current handover — NO rebuild for this release
+
+```powershell
+cd C:\Zwift_2.0
+git pull --ff-only
+npm start
+```
+
+Keep existing `public/visual-lab/full-route` intact. Refresh browser (Ctrl+F5). Play solo: http://localhost:3000/visual-lab/?full=1&ride=1&renderer=webgl&quality=medium . Use manual power or connect trainer; Ride starts movement. Settings FTP/weight, optional device resistance. Q/E hold, C views, space pause, export CSV. QA: http://localhost:3000/visual-lab/?full=1&renderer=webgl&quality=medium&km=2.416 .
+
+For the remaining route, while the server runs in its own PowerShell, use a second window:
+
+```powershell
+cd C:\Zwift_2.0
+.\.venv\Scripts\python.exe -m world_builder.route_pack --viewshed 1
+```
+
+Identical R04g config resumes verified scenes, only generates missing scenes. Use the same --dem if previously specified. If preflight reports missing near tiles, close builder, run node scripts/fill-visual-route-tiles.mjs and resume. Don't delete/archive existing R04g pack. Browser stops at unavailable segment; press Ride after ready. First three scenes already enough to start. Full software/browser/trainer UAT held; current solo feature set is not legacy multiplayer replacement.
+
+## Prior R04g handover (historical, only for people migrating from R04f)
+
 ## R04g — test road grading and Welsh roadside art before full rebuild
 
 Stop npm server and ensure current branch is `visual-engine-v2`. Archive the R04f generated folder outside the repo (do not overwrite an existing archive):
