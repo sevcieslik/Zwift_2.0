@@ -1,6 +1,6 @@
-# Next steps — 2026-12-18
+# Next steps — 2026-12-19
 
-## R04a real target validation
+## R04b real target validation
 
 From repository root on branch visual-engine-v2, stop the running server with Ctrl+C:
 
@@ -14,11 +14,7 @@ npm start
 
 If dependencies missing, run npm ci and install world_builder/requirements.txt in the existing venv. No new dependencies. If real DTM extent/no-data error occurs, retain error and explicitly retry with --viewshed 1, then --viewshed 0 if necessary; do not substitute synthetic data. Outer context may have missing baked tiles, recorded in manifest; the near extent remains strict.
 
-Open http://localhost:3000/visual-lab/?renderer=webgl and http://localhost:3000/visual-lab/?renderer=webgpu. At ~350m compare ride views; inspect the start and whole kilometre for road continuity, grass and shadows, horizon/terrain ring seams and water. Use Full route benchmark (120s at 30km/h for 1km) at native render scale 1x first; retain both JSON files and screenshots. Run separately with &shadows=0 if default shadows are problematic (do not compare unlike settings). 2x stress only after native test is stable. Save builder console and manifest QA, especially lake holds and missing outer tiles.
-
-## Laptop follow-up (paired R04a matrix received)
-
-Use WebGL native as provisional reference on this laptop, no final engine selection. Verify active GPU using Chrome graphics diagnostics / Task Manager GPU engine (Intel UHD 630 and GTX 1050 Ti Max-Q both installed); keep power state and viewport constant for next tests. Six existing JSONs captured, no need to repeat unchanged runs. R04b first implement controlled layer isolation (grass/trees/shadows/terrain/water), record draw/triangle stats where supported, optimize distance-based grass/vegetation LOD and optional reduced resolution. Preserve actual DTM and road. Then compare on same 30s benchmark, followed by full route and matched real-data views. See docs/checkpoints/2026-12-18_R04a_laptop_benchmarks.md.
+Open http://localhost:3000/visual-lab/?renderer=webgl&quality=medium. Check lake/open country at ~196m and woodland at ~550m (also seek 50/800m). Run 30s benchmark in medium native 1x with shadows on, save JSON. If insufficient frame rate, run Low and optionally &grass=0, &trees=0, &shadows=0 individually (same quality/scale/viewport). Far/lake disabled diagnostic only. &scale=0.75 optional reduced resolution, compare with explicit settings. Full route benchmark afterwards. Desktop WebGL/WebGPU paired runs after stable art. No acceptance inferred. Previous R04a results retained; no need to repeat old matrix. Verify active GPU and consistent power state. See docs/checkpoints/2026-12-19_R04b.md.
 
 ## Next independent slices
 

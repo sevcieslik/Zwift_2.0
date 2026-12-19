@@ -74,3 +74,9 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 ## Paired laptop results
 
 - T-29 PARTIAL: six measured runs with same R04a real QA; WebGL 1x on 37.43/35.90 FPS (P95 33.5/33.8ms), off 43.09 (33.4ms); WebGPU 1x on 23.24 (83.2ms), off 29.26 (66.7ms); WebGL 2x on 15.23 (116.7ms). Native WebGL average meets proposed 30FPS threshold for first 250m; P95 near/slightly above 33.3ms; WebGPU fails average. Full-km, adapter selection, visual acceptance not verified. See docs/checkpoints/2026-12-18_R04a_laptop_benchmarks.md.
+
+## R04b
+
+- T-30 PASS: additional woodland density, allowed classes, exclusions and cap/determinism; 26 total, 24 executed PASS, 2 full-GPX skips. Pure JS settings/distance/LOD tests and existing module regression PASS.
+- T-31 PASS synthetic software visual smoke: WebGL medium shadows on / WebGPU medium shadows off at 196m/550m, no page errors. WebGL low with layers off yields 0 active grass/tree triangles. Not same-settings parity or hardware benchmark; no real lake candidate present.
+- T-32 NOT VERIFIED: real target R04b build, near/far quality, LOD transitions, shadow and FPS cost, new 30s/full route JSON, real lake plane toggle. See docs/checkpoints/2026-12-19_R04b.md.

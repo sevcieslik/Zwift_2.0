@@ -1,4 +1,4 @@
-# SVIFT Visual Engine V2 — checkpoint R04a
+# SVIFT Visual Engine V2 — checkpoint R04b
 
 Goal: naturalistic real-world cycling environment, not stylised low-poly. Keep the existing game and its Bluetooth, physics and multiplayer untouched while comparing renderers.
 
@@ -91,3 +91,7 @@ R03b: address the visible straight horizon across the lake (suspected clipping a
 ## R04a pilot
 
 Optional --viewshed 1/2 extends the near DTM to two stitched outer grid rings (~3.08 and 9.24 km square for this section), --viewshed 0 preserves near-only. Real elevation no-data fails rather than substituting data. Outer tiles may be absent; manifest logs each missing tile and mapped fraction. Candidate lake plane uses robust DTM interior sampling only if the spread and coverage checks pass, otherwise HOLD (always for synthetic). Road candidate/grade holds are unchanged. Original procedural foliage, instanced grass, metre-scaled road/verge textures, simple pitched roofs and lighting/fog are provisional artwork. Default shadows enabled; use &shadows=0 for diagnostic comparison. Full route benchmark advances 1km at fixed 30km/h (~120s); use at native 1x before 2x stress. No target R04a acceptance or renderer selection. See checkpoint and NEXT_STEPS.
+
+## R04b woodland atmosphere pilot
+
+Near-map woods use denser 4.2m-spacing candidates, middle/distant 7.4/12.5m with route-distance cap 520m, 4200 max and explicit no-water/road/building restrictions. Original tree prototypes, crossed distant cards, route and rider LOD; grass grouped/camera radius culled. Atmospheric fog softens distant contrast, not an optical blur. Presets ?quality=low/medium/high; independent &trees=0 &grass=0 &shadows=0 &far=0 &lake=0 diagnostics, &scale=0.75/1/2. Toggles reload; benchmark report contains flags and nominal active layer stats, not GPU time. Rebuild from R04a (new texture required). Compare at 196m and 550m, medium native WebGL first. See NEXT_STEPS and checkpoint.

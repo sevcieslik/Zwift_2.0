@@ -34,3 +34,6 @@
 
 | I-026 | Laptop R04a 1x WebGPU 23.24 FPS/P95 83.2ms (30s, shadows on) | Below proposed 30FPS goal; Installed adapters known, active adapter unknown. Paired results: WebGL 1x on ~36.66 FPS/off 43.09; WebGPU off 29.26. Profile independent grass/tree/terrain costs; nominal grass ~504k tris not isolated cost. Full route pending. |
 | I-027 | Real R04a 196m screenshot shows blue-green bands near road and lake with hard-edged materials | Diagnose stream/water/terrain shading and grade hold; don't assume root cause. Improve vegetation coverage, materials, sky and shoreline after evidence. |
+
+| I-028 | R04b tree density/height, LOD switching and atmospheric fog are artistic approximations | Real 196/550m and full route views; check transitions and shadows. No precise forest inventory; provisional models. |
+| I-029 | Active geometry and engine-reported counts are diagnostics, not GPU timing; no target R04b gain measured | Record matched native profile/flags benchmarks, investigate active adapter; full route and JSON export validation pending. |

@@ -24,3 +24,7 @@ Generated scene: public/visual-lab/world/manifest.json and world.glb (ignored); 
 - SRC-02: same DTM adapter/source for optional two coarser outer rings, preserve exact inner boundary; no new DEM source. Real extent not verified hosted; fail on missing elevation. Lake plane is a candidate from DTM polygon interior samples only, not independent surveyed height.
 - SRC-03: reuse local baked tiles for far terrain context. Hosted fixture limited to four tiles; list missing outer tiles separately in manifest. Unknown cover receives generic original visual treatment, not a mapped classification.
 - SRC-06: no external asset acquired; foliage alpha texture, procedural materials/grass, roofs and verge generated from tracked original code, not photographs or measured structures. Source/licensing before asset adoption and distribution remain open. GS01 deferred (no splat source copied or integrated).
+
+## R04b extension
+
+No added raster, map or external art source. SRC-03 woodland labels only; original procedural leaf/crossed distant silhouettes, sky and canopy mottling, assumed heights and spacing. Art proxy, not surveyed inventory. Texture fingerprint captured in manifest.

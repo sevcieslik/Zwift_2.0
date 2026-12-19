@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## R04b — 8d2f8d8b040be03216fdf3002af2ca555c94c0f3
+- Dense mapped woodland bands, taller crowns and cheaper distant silhouettes; distance-dependent route/rider LOD and grass spatial culling.
+- Stronger distance haze, subtle sky and canopy variation; quality presets and independent layer profiling, extended benchmark metadata.
+- 24 Python executions PASS, two skips; Node regressions PASS and synthetic dual-renderer smoke. Real data/art/FPS acceptance pending.
+
 ## R04a laptop paired benchmarks (documentation only)
 - Six comparable first-250m reports, installed i7-8750H/UHD630/GTX1050Ti Max-Q. WebGL native on 35.90–37.43 FPS, off 43.09; WebGPU native on 23.24, off 29.26. WebGL 2x on 15.23. Active adapter and full-route evidence remain open; prioritize profiling/LOD, no final renderer selection.
 

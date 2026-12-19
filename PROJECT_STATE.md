@@ -1,10 +1,10 @@
-# Current project state — 2026-12-18
+# Current project state — 2026-12-19
 
 - Project: SVIFT Visual Engine V2; repository: sevcieslik/Zwift_2.0.
 - Active branch: visual-engine-v2. Baseline main commit: 5fc104810538c7e4c810be2995b275c636604f99.
-- Latest implementation commit: 90b0edbc604cb0c974e03b12f89f2d6a0143035a (R04a). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
+- Latest implementation commit: 8d2f8d8b040be03216fdf3002af2ca555c94c0f3 (R04b). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
 - Working method: SVIFT Working Agreement v0.1, published in docs/project/WORKING_AGREEMENT.md.
-- Latest immutable checkpoint: docs/checkpoints/2026-12-18_R04a_laptop_benchmarks.md.
+- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04b.md.
 - Owner: repository owner. AI role: technical lead, developer and validation assistant. Owner is final visual/UAT/release approver.
 - Target pilot: first 1,000 m of routes/snowdonia-rally.gpx; full route approximately 122.2 km. Real Welsh DTM, EPSG:27700, metres, GLB local X=east, Y=up, Z=south. Ground data and build under public/visual-lab/world are not checked into Git.
 
@@ -15,7 +15,7 @@
 | R02a road continuity/render parity | COMPLETE in code, target real DTM and 2x benchmark both backends observed; synthetic parity PASS | R02a screenshots absent; subsequent R03a real parity observed |
 | R02b map alignment and grading | PARTIAL: offline horizontal candidate, QA overlay verified on real baked OSM + first-km GPX excerpt; vertical grading/bridge elevations HOLD | R02b candidate observed in R03a real run; vertical holds remain |
 | R03 geographic scene layers | PARTIAL: R03a target-tested; R03b two stitched DTM rings and explicit lake candidate/hold QA implemented in R04a; synthetic validation and laptop real DTM technical smoke | Real terrain visible; shoreline accuracy NOT VERIFIED |
-| R04 naturalistic materials/vegetation/lighting | PARTIAL: R04a original foliage/grass, finer asphalt, gravel verge, simple pitched roofs, fog/ripple normals and optional shadows; synthetic smoke, unit tests and first laptop evidence | Visual quality NOT accepted; laptop performance below candidate 30 FPS |
+| R04 naturalistic materials/vegetation/lighting | PARTIAL: R04b dense mapped woodland, camera/route LOD, atmospheric fog and profiling presets; unit and synthetic software smoke pass | Real R04b visual and performance acceptance pending |
 | R05 Unreal/web comparison | NOT STARTED | NOT VERIFIED |
 | R06 renderer selection | HOLD pending comparable evidence | NOT VERIFIED |
 | R07 rider/bike and animation | NOT STARTED | NOT VERIFIED |
@@ -33,6 +33,8 @@ Laptop R04a real_dtm observed: 9236.92m extent, 0 missing near vertices, 1 lake 
 
 Laptop paired evidence: i7-8750H, UHD 630 + GTX 1050 Ti Max-Q installed (active adapter unknown). WebGL native shadows-on 35.90/37.43 FPS, P95 33.8/33.5ms; off 43.09/33.4ms. WebGPU on 23.24/83.2ms, off 29.26/66.7ms. WebGL 2x shadows-on 15.23/116.7ms. Same reported worldQA, 30s/250m, not whole-km. WebGL provisional laptop reference only.
 
-Immediate work: verify active adapter and profile independent layer costs before richer art, add distance-based LOD/culling and quality levels. No need to repeat baseline matrix without change. Full-km and matched views remain pending. R04b source realistic original/licensed vegetation, stonework, walls and surfaces; improve true-scale placement, lighting and water as evidence supports. Preserve roadway/grade holds, no renderer selection/merge/release.
+R04b implemented: 1382 vs 462 synthetic-fixture tree proxies, 20000 grass tufts, route and camera-distance LOD, stronger haze, Low/Medium/High and diagnostic layer switches. Medium at 196m/550m active grass 77k/60k, trees 175k/116k nominal; synthetic software smoke both backends (different shadows). 24 executed Python PASS, 2 skipped; quality/Node regression PASS. Real target and benchmark export pending.
+
+Immediate work: rebuild real R04b, review 196m/550m, compare medium native WebGL to R04a laptop reference; verify active adapter, low if needed and layer isolation; then full-km benchmark. Further naturalistic materials, stonework, water and licensed vegetation/lighting remain open. Preserve grade holds, no renderer selection/merge/release.
 
 GS01 deferred at owner's direction. Potential distant backdrop experiment only; no integration, no new dependency, no engine replacement. [Reference experiment](docs/experiments/GS01_gaussian_splatting_reference.md).
