@@ -99,3 +99,7 @@ Near-map woods use denser 4.2m-spacing candidates, middle/distant 7.4/12.5m with
 ## R04c mixed woodland and camera decision
 
 Explicit leaf type where available, otherwise coherent artistic mixed patches; two original conifer models and matching distant silhouettes retain existing LOD. Rebuild R04c after pulling. New manifest diagnostics separate type source and proxy composition. Final player cameras (R07) first/third/side/front plus both shoulder looks; survey view is QA only, no player-facing drone/long-range view. See REQUIREMENTS and checkpoint.
+
+## R04d road and building material pilot
+
+Road UV follows geometric chainage (24m repeat) and normalized cross-section; rectangular texture for aggregate scale. Verge alpha blends the edge into terrain. Neither road footprint nor grade changes. Original procedural stone/render and slate materials, opaque exterior window/door panels at near-route building walls; no surveyed openings, material or markings. Rebuild after pull to generate maps. Inspect ~30–50m facade and ~196m road/verge at native Medium WebGL; record target benchmark. Real-data and visual acceptance still pending.

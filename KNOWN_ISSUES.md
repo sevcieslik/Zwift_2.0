@@ -39,3 +39,5 @@
 | I-029 | Active geometry and engine-reported counts are diagnostics, not GPU timing; no target R04b gain measured | Record matched native profile/flags benchmarks, investigate active adapter; full route and JSON export validation pending. |
 
 | I-030 | Four baked pilot tiles lack explicit leaf type; R04c mixed proxies are artistic only | Preserve distinction in manifest. Investigate verified woodland species/cover sources later; actual R04c target art and FPS not accepted. |
+
+| I-031 | R04d materials, windows/doors and surface wear are schematic; no surveyed facade/marking/condition inventory. Corridor UV nearest segment may be ambiguous at overlaps or sharp bends; verge feathering and extra texture cost unmeasured on target. | Inspect 30–50m, 196m and alignment QA on real build; confirm facade/roof quality, seam, road cuts and GPU cost. Keep grade/shoreline/stone-wall holds. |

@@ -86,3 +86,9 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 - T-32 PARTIAL: real R04b screenshot 531m, WebGL medium 1920x911, 28 FPS instant, dense corridor direction approved; no benchmark/full-km or visual release acceptance.
 - T-33 PASS: explicit/overlapping wood type, water exclusion, deterministic unknown mix and position preservation. 25 executed PASS, 2 skipped; JS checks pass. Synthetic WebGL medium shadows on and WebGPU medium shadows off at 531/800m no page errors. Not real hardware parity or performance benchmark. Real R04c target pending.
 - CAM-01 NOT VERIFIED (R07): first/third/side/front and left/right shoulder view, no player-facing drone/long-distance; survey in QA only. Test camera transitions/clipping during ride.
+
+## R04d
+
+- T-34 PASS: across/along UV at right angle and duplicate route vertex; bounded exterior-only near-route panels, unchanged roof, 25mm offsets, no hole/far panels; map presence, repeat seam and verge alpha. 30 total, 28 executed PASS, two full-GPX fixture skips. Node lab and quality regressions PASS. Synthetic fixture road triangle count unchanged (3687), context +158 tris (79 facade proxies).
+- T-35 PASS synthetic software browser smoke: actual WebGL medium shadows on and WebGPU medium shadows off at 30m and 196m, 640×400, zero page errors. Not same-settings visual parity or target benchmark.
+- T-36 PENDING target: actual DTM/GPX, 30–50m facade, ~196m pavement/verge, 531/800m woodland; check scale, continuity, texture clipping and window/roof placement. Native WebGL medium shadows-on 30s and full-km JSON, matched settings if comparing WebGPU. No hardware or art acceptance inferred from software smoke.

@@ -34,3 +34,5 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 
 | D-022 / 2026-12-19 | Include both conifer and broadleaf forms, respect explicit leaf-type data; unknown woodland gets a clearly labelled artistic mix. | IMPLEMENTED pilot | Owner feedback; actual tile excerpt lacks leaf type. Specific species/positions not measured. |
 | D-023 / 2026-12-19 | Final game supports first-person, third-person, side and front rider cameras and left/right shoulder look only; no drone/long-range view. Keep survey view exclusively in Visual Lab QA. | AGREED requirement, implementation pending R07 | Owner direction; dense roadside corridor working visually. Camera scheme/transition details remain engineering design, no game integration yet. |
+
+| D-024 / 2026-12-19 | Improve visible road edges/surface and mapped building facades without changing alignment, grade, building footprint or roof geometry. | IMPLEMENTED R04d pilot | Original procedural asphalt, verge, stone/render/slate and opaque exterior window/door panels near route. Material/placement are visual assumptions, not surveyed inventory. No inferred painted markings. Target UAT pending. |

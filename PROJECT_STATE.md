@@ -2,9 +2,9 @@
 
 - Project: SVIFT Visual Engine V2; repository: sevcieslik/Zwift_2.0.
 - Active branch: visual-engine-v2. Baseline main commit: 5fc104810538c7e4c810be2995b275c636604f99.
-- Latest implementation commit: 1de29e73fe744f934b05059a9900ed0ca6d27cdc (R04c). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
+- Latest implementation commit: b526a7bebdde34a0fe1daecf4de820d7768f8744 (R04d). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
 - Working method: SVIFT Working Agreement v0.1, published in docs/project/WORKING_AGREEMENT.md.
-- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04c.md.
+- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04d.md.
 - Owner: repository owner. AI role: technical lead, developer and validation assistant. Owner is final visual/UAT/release approver.
 - Target pilot: first 1,000 m of routes/snowdonia-rally.gpx; full route approximately 122.2 km. Real Welsh DTM, EPSG:27700, metres, GLB local X=east, Y=up, Z=south. Ground data and build under public/visual-lab/world are not checked into Git.
 
@@ -15,7 +15,7 @@
 | R02a road continuity/render parity | COMPLETE in code, target real DTM and 2x benchmark both backends observed; synthetic parity PASS | R02a screenshots absent; subsequent R03a real parity observed |
 | R02b map alignment and grading | PARTIAL: offline horizontal candidate, QA overlay verified on real baked OSM + first-km GPX excerpt; vertical grading/bridge elevations HOLD | R02b candidate observed in R03a real run; vertical holds remain |
 | R03 geographic scene layers | PARTIAL: R03a target-tested; R03b two stitched DTM rings and explicit lake candidate/hold QA implemented in R04a; synthetic validation and laptop real DTM technical smoke | Real terrain visible; shoreline accuracy NOT VERIFIED |
-| R04 naturalistic materials/vegetation/lighting | PARTIAL: R04c mixed woodland, route/rider LOD and quality profiles; software smoke and tests pass | Owner real R04b corridor direction accepted; full art, R04c real build and FPS not verified |
+| R04 naturalistic materials/vegetation/lighting | PARTIAL: R04d corridor surfacing and facade detail; R04c mixed woodland, route/rider LOD; synthetic tests pass | Owner real R04b corridor direction accepted; full art, R04d real build and FPS not verified |
 | R05 Unreal/web comparison | NOT STARTED | NOT VERIFIED |
 | R06 renderer selection | HOLD pending comparable evidence | NOT VERIFIED |
 | R07 rider/bike, animation and camera | NOT STARTED; confirmed 4 rider-relative cameras plus shoulder look; QA-only survey | NOT VERIFIED |
@@ -37,6 +37,8 @@ R04b implemented: 1382 vs 462 synthetic-fixture tree proxies, 20000 grass tufts,
 
 R04b real screenshot at 531m: 1383 trees, native WebGL medium, 28 FPS instantaneous; owner approves corridor effect, requests conifers and near-rider final camera only. R04c synthetic: 645 broadleaf / 737 conifer proxies, all types unclassified in source; positions unchanged, no photorealism claim. 25 Python PASS, 2 skipped, JS regression and software smoke both backends.
 
-Immediate work: real R04c 531/800m views, 30s and full km benchmark at native WebGL medium; lighting/stonework/road/water remain. R07 player first/third/side/front and left/right shoulder look, no drone; Visual Lab QA remains. No merge/release.
+R04d: 19 mapped building proxies, 79 schematic exterior window/door panels (+158 triangles), new procedural slate, stone/render wall maps and metre-scaled road/verge maps; geometry and alignment unchanged. 28 Python PASS, 2 skipped; JS regression PASS. No surveyed art; target validation pending.
+
+Immediate work: real R04d 30–50m facade and 196m road views, plus 531/800m woodland; native WebGL medium 30s and full-km benchmarks. Lighting/water/stone walls still open. R07 player first/third/side/front and left/right shoulder look, no drone; Visual Lab QA remains. No merge/release.
 
 GS01 deferred at owner's direction. Potential distant backdrop experiment only; no integration, no new dependency, no engine replacement. [Reference experiment](docs/experiments/GS01_gaussian_splatting_reference.md).

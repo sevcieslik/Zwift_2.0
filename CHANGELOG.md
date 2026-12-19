@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## R04d — b526a7bebdde34a0fe1daecf4de820d7768f8744
+- Corridor-aligned asphalt maps with approximately metre-consistent aggregate, modest wear, roughness and feathered gravel/soil edges; no painted markings or road geometry change.
+- Original stone/render and slate maps; opaque window/door detail panels at mapped exterior walls near route. 79 proxies / 158 extra triangles on synthetic excerpt.
+- 28 Python PASS, 2 skips and both Node regressions PASS; real visual and hardware acceptance pending.
+
 ## R04c — 1de29e73fe744f934b05059a9900ed0ca6d27cdc
 - Original needle-leaf tree variants and distant conifer cards, explicit leaf-type metadata honored, deterministic patch mix otherwise. 25 executed Python PASS, two skipped; synthetic software smoke on both backends. Real R04c target pending.
 - Owner R04b corridor feedback recorded; final rider-relative four camera modes and shoulder look confirmed, QA-only survey; implementation in R07.
