@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## R04e — 65ca81fe8a21b28be4f9ace9804700898d575a3b
+- World asphalt and verge from independent mapped transportation linework; clip tile owners/domain, union footprints, exclude vegetation based on mapped surface. No GPX patch roads. Candidate replay and original data preserved, QA map centreline plus outside-asphalt markers.
+- Non-periodic metre-space domain-warped terrain fields replace sinusoidal checker/stripe, stable across near/far sample coordinates, suppress under-resolved octaves; reduced detail normal intensity.
+- 33 Python PASS, two skipped; JS regression and both software renderers pass. Actual DTM visual/performance acceptance pending.
+
 ## R04d — b526a7bebdde34a0fe1daecf4de820d7768f8744
 - Corridor-aligned asphalt maps with approximately metre-consistent aggregate, modest wear, roughness and feathered gravel/soil edges; no painted markings or road geometry change.
 - Original stone/render and slate maps; opaque window/door detail panels at mapped exterior walls near route. 79 proxies / 158 extra triangles on synthetic excerpt.

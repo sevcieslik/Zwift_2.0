@@ -36,3 +36,7 @@ Four existing baked tiles: 45 class wood/subclass wood, 3 class wood/subclass fo
 ## R04d extension
 
 No new external art or map source. Original procedural material maps and opaque window/door panels from tracked `world_builder/surface_art.py`; mapped footprints and previous height/roof proxy retained. Actual tiles include generalized render-height/min-height metadata only, not reliable material, openings or pavement condition. No inferred road markings. New texture hashes in manifest. Distinguish visual surface/architecture assumptions from surveyed geometry.
+
+## R04e extension
+
+Same SRC-03 baked transportation vectors; exporter now includes tile ownership bounds for road geometries. Geometry from map extent only; explicit unpaved and tunnel lines omitted from asphalt, access restrictions affect matcher not visible roads. Unknown surface/class width is visual approximation. Preserve map feature ids, hashes and grade holds; no inferred links/GPX patch roads. Original non-periodic procedural terrain colour; no new aerial source or imagery, no measured material or species.

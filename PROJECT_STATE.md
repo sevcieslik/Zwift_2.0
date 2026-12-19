@@ -2,9 +2,9 @@
 
 - Project: SVIFT Visual Engine V2; repository: sevcieslik/Zwift_2.0.
 - Active branch: visual-engine-v2. Baseline main commit: 5fc104810538c7e4c810be2995b275c636604f99.
-- Latest implementation commit: b526a7bebdde34a0fe1daecf4de820d7768f8744 (R04d). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
+- Latest implementation commit: 65ca81fe8a21b28be4f9ace9804700898d575a3b (R04e). Documentation-only checkpoint commit is separate; resolve the current branch HEAD.
 - Working method: SVIFT Working Agreement v0.1, published in docs/project/WORKING_AGREEMENT.md.
-- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04d.md.
+- Latest immutable checkpoint: docs/checkpoints/2026-12-19_R04e.md.
 - Owner: repository owner. AI role: technical lead, developer and validation assistant. Owner is final visual/UAT/release approver.
 - Target pilot: first 1,000 m of routes/snowdonia-rally.gpx; full route approximately 122.2 km. Real Welsh DTM, EPSG:27700, metres, GLB local X=east, Y=up, Z=south. Ground data and build under public/visual-lab/world are not checked into Git.
 
@@ -15,7 +15,7 @@
 | R02a road continuity/render parity | COMPLETE in code, target real DTM and 2x benchmark both backends observed; synthetic parity PASS | R02a screenshots absent; subsequent R03a real parity observed |
 | R02b map alignment and grading | PARTIAL: offline horizontal candidate, QA overlay verified on real baked OSM + first-km GPX excerpt; vertical grading/bridge elevations HOLD | R02b candidate observed in R03a real run; vertical holds remain |
 | R03 geographic scene layers | PARTIAL: R03a target-tested; R03b two stitched DTM rings and explicit lake candidate/hold QA implemented in R04a; synthetic validation and laptop real DTM technical smoke | Real terrain visible; shoreline accuracy NOT VERIFIED |
-| R04 naturalistic materials/vegetation/lighting | PARTIAL: R04d corridor surfacing and facade detail; R04c mixed woodland, route/rider LOD; synthetic tests pass | Owner real R04b corridor direction accepted; full art, R04d real build and FPS not verified |
+| R04 naturalistic materials/vegetation/lighting | PARTIAL: R04e independent mapped roads and non-periodic terrain colour; R04d corridor surfacing/facade detail; R04c mixed woodland, route/rider LOD; synthetic tests pass | Owner real R04b corridor direction accepted; full art, R04e real build and FPS not verified |
 | R05 Unreal/web comparison | NOT STARTED | NOT VERIFIED |
 | R06 renderer selection | HOLD pending comparable evidence | NOT VERIFIED |
 | R07 rider/bike, animation and camera | NOT STARTED; confirmed 4 rider-relative cameras plus shoulder look; QA-only survey | NOT VERIFIED |
@@ -39,6 +39,8 @@ R04b real screenshot at 531m: 1383 trees, native WebGL medium, 28 FPS instantane
 
 R04d: 19 mapped building proxies, 79 schematic exterior window/door panels (+158 triangles), new procedural slate, stone/render wall maps and metre-scaled road/verge maps; geometry and alignment unchanged. 28 Python PASS, 2 skipped; JS regression PASS. No surveyed art; target validation pending.
 
-Immediate work: real R04d 30–50m facade and 196m road views, plus 531/800m woodland; native WebGL medium 30s and full-km benchmarks. Lighting/water/stone walls still open. R07 player first/third/side/front and left/right shoulder look, no drone; Visual Lab QA remains. No merge/release.
+R04e: owner identifies initial GPX loop painted as asphalt and terrain checker/stripe pattern. Independent mapped road network (14 lines, 2524.95m in near extent, 6961 road triangles) replaces GPX-derived asphalt when map flags enabled; GPX and candidate replay preserved. Six candidate stations outside assumed proxy asphalt, all at 0–24m. Continuous domain-warped terrain art shared by near/far rasters. 33 executed Python PASS, two full-GPX skips; JS and software browser smoke PASS. Real target UAT pending.
+
+Immediate work: real R04e survey QA first 0–30m (green mapped road, orange raw GPX, cyan replay); confirm no artificial asphalt loop; inspect ~196m and 531/800m terrain from ride view. Preserve raw GPX. Separate route start/lead-in cleanup and routable topology/grade are future work, not silently inferred. Native WebGL medium 30s/full-km benchmarks; lighting/water/stone walls remain. R07 player relative cameras only; no merge/release.
 
 GS01 deferred at owner's direction. Potential distant backdrop experiment only; no integration, no new dependency, no engine replacement. [Reference experiment](docs/experiments/GS01_gaussian_splatting_reference.md).
