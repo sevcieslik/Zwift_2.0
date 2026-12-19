@@ -15,7 +15,7 @@ from rasterio.transform import Affine
 from pyproj import Transformer
 from PIL import Image
 from world_builder.osm_alignment import extract_bbox
-from world_builder.surface_art import road_maps, architecture_maps, ART_FILES
+from world_builder.surface_art import road_maps, architecture_maps, roadside_maps, ART_FILES
 
 # Stable semantic IDs; unknown remains distinct from mapped grass.
 CLASSES = ["unknown", "developed", "quarry", "grass", "heath", "scrub", "woods",
@@ -235,6 +235,7 @@ def detail_maps(out,size=512):
     normal(.45*coarse+.30*mid+.15*fine+.10*grain,"terrain-detail-normal.png",4)
     road_maps(out,periodic_noise)
     architecture_maps(out,periodic_noise)
+    roadside_maps(out,periodic_noise)
     z,x=np.mgrid[:size,:size]*2*np.pi/size
     ripple=.5*np.sin(19*x+7*z+1.2*np.sin(5*z))+.3*np.sin(11*x-17*z)+.2*np.cos(29*x+11*z)
     normal(ripple,"water-normal.png",.55)
@@ -490,7 +491,7 @@ def woodland_instances(labels,span,route,road_width,heights,step,sample_surface,
     rows.sort(key=lambda r:r[0])
     return [row for _,row in rows[:max_trees]]
 
-def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_surface,options=None,size=2048,synthetic=False,road_footprint=None,art_origin=(0.,0.)):
+def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_surface,options=None,size=2048,synthetic=False,road_footprint=None,art_origin=(0.,0.),road_lines=None,road_styles=None):
     options=options if options is not None else extract_bbox(crs,[west,north-span,west+span,north],True)
     merged,footprints,stats=collect(options,crs,west,north,span)
     labels=paint_map(merged,span,size)
@@ -508,6 +509,11 @@ def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_s
     from world_builder.water import lake_planes
     water,levels=lake_planes(merged.get("water"),heights,step,route,road_width,synthetic,road_footprint=road_footprint)
     meshes.extend(water)
+    roadside_qa=None
+    if road_lines is not None and road_styles is not None:
+        from world_builder.roadside import roadside
+        verge_meshes,roadside_qa=roadside(road_lines,road_styles,route,road_footprint,labels,CODE,span,heights,step,sample_surface,footprints,art_origin)
+        meshes.extend(verge_meshes)
     openings=sum(len(m[1][2])//6 for m in meshes if m[0]=="BuildingsOpenings")
     # Build enough artefact provenance for later engine comparisons.
     files=["terrain-color.jpg","terrain-roughness.png","landcover-class.png","terrain-detail-normal.png","water-normal.png","foliage.png","tree-impostor.png","needle-foliage.png","conifer-impostor.png"]+ART_FILES
@@ -515,11 +521,11 @@ def build_context(crs,west,north,span,route,road_width,heights,step,out,sample_s
     context={"source":"baked OpenMapTiles / OpenStreetMap","tiles":options["tileSources"],
              "class_ids":CODE,"map_size":size,"class_pixels":{c:int(hist[i]) for c,i in CODE.items()},
              "mapped_fraction":float(1-hist[0]/labels.size),
-             "feature_counts":stats,"building_proxies":count,"building_openings_proxies":openings,"tree_proxies":len(trees),"tree_types":proxy_hist,"wood_type_pixels":wood_hist,"tree_type_source_counts":dict(proxy_source),"trees":trees,"ground_cover":ground,"ground_cover_proxies":len(ground),"lake_levels":levels,"woodland_bands":[list(b) for b in WOODLAND_BANDS],
+             "feature_counts":stats,"roadside":roadside_qa,"building_proxies":count,"building_openings_proxies":openings,"tree_proxies":len(trees),"tree_types":proxy_hist,"wood_type_pixels":wood_hist,"tree_type_source_counts":dict(proxy_source),"trees":trees,"ground_cover":ground,"ground_cover_proxies":len(ground),"lake_levels":levels,"woodland_bands":[list(b) for b in WOODLAND_BANDS],
              "texture_sha256":{f:hashlib.sha256((out/f).read_bytes()).hexdigest() for f in files},
              "limitations":["Mapped horizontal footprint/class only. Unknown cover is generic visual base, not mapped grass.",
                             "Lake planes conditional on flat DTM interior QA; otherwise mapped draped material. Stream width assumed 1.5 m. No surveyed water level or hydraulic model.",
                             "Buildings have simple pitched/flat roof proxies and generalized render_height with 5 m fallback; stone/render walls, slate and openings are unmapped artistic approximations.",
                             "Woodland trees are deterministic visual proxies inside mapped wood; denser 4.2m / 7.4m / 12.5m spacing by route distance bands; distant proxies approximate groups. Placement, height and species not measured. Explicit leaf_type used where available; untyped woods receive deterministic artistic patch mix, not measured species.",
-                            "Original procedural textures and verge/foliage artwork, not scanned PBR assets or aerial photography. Road surface wear is artistic; no inferred markings, engineered grading or surveyed pavement defects."]}
+                            "Original procedural textures and verge/foliage artwork, not scanned PBR assets or aerial photography. Road wear and roadside walls/hedges are artistic proxies; no surveyed pavement or barrier inventory."]}
     return context,meshes

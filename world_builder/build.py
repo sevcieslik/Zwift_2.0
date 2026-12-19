@@ -103,7 +103,7 @@ def terrain_mesh(grid, step):
 
 
 ROAD_CLEARANCE_M = 0.06
-BUILDER_VERSION = "R04f"
+BUILDER_VERSION = "R04g"
 
 
 def smooth_route(route, max_shift=2.0, passes=4):
@@ -125,7 +125,7 @@ def road_mesh(route, grid, step, width, mapped_lines=None):
     one terrain triangle, with a small vertical clearance. This is a draped
     surface, NOT surveyed or engineered road grading.
     """
-    from world_builder.road_network import road_footprint
+    from world_builder.road_network import road_footprint,widths_for
     lines = [route] if mapped_lines is None else mapped_lines
     footprint = road_footprint(lines,width,(grid.shape[0]-1)*step if mapped_lines is not None else None)
     if footprint.is_empty or not footprint.is_valid:
@@ -137,10 +137,10 @@ def road_mesh(route, grid, step, width, mapped_lines=None):
     # Enumerate cells in each segment's expanded bounding box. The union avoids
     # a giant rectangular search area on diagonal or winding routes.
     cells = set()
-    for line in lines:
+    for line,w in zip(lines,widths_for(lines,width)):
         for a, b in zip(line[:-1], line[1:]):
-            lo = np.maximum(0, np.floor((np.minimum(a,b)-width/2)/step).astype(int))
-            hi = np.minimum(last-1, np.floor((np.maximum(a,b)+width/2)/step).astype(int))
+            lo = np.maximum(0, np.floor((np.minimum(a,b)-w/2)/step).astype(int))
+            hi = np.minimum(last-1, np.floor((np.maximum(a,b)+w/2)/step).astype(int))
             cells.update((x,z) for z in range(lo[1],hi[1]+1) for x in range(lo[0],hi[0]+1))
     if not cells:
         raise ValueError("No terrain cells intersect the road.")
@@ -293,14 +293,15 @@ def build(args):
         local = np.column_stack([aligned[:,0]-west, north-aligned[:,1]])
     else:
         local = smooth_route(raw_local)
-    mapped_lines=None;road_network=None;road_options=None;footprint=None
+    mapped_lines=None;road_network=None;road_options=None;footprint=None;road_width=args.road_width;grade=None
     if getattr(args,"osm_align",False) or getattr(args,"osm_context",False):
         from world_builder.osm_alignment import extract_bbox
         from world_builder.road_network import mapped_roads,road_footprint,road_coverage
         # Road geometry comes from the terrain's map extent, NOT from matched stations.
         road_options=extract_bbox(crs,[west,north-span,west+span,north],getattr(args,"osm_context",False))
-        mapped_lines,road_network=mapped_roads(road_options,crs,west,north,span)
-        footprint=road_footprint(mapped_lines,args.road_width,span)
+        mapped_lines,road_network=mapped_roads(road_options,crs,west,north,span,typed=True,default_width=args.road_width)
+        road_width=np.array([s["width_m"] for s in road_network["styles"]])
+        footprint=road_footprint(mapped_lines,road_width,span)
         road_network.update(road_coverage(footprint,raw_local,local))
         road_network["area_m2"]=float(footprint.area)
     source = args.dem or DEFAULT_DEM
@@ -314,8 +315,12 @@ def build(args):
         raise ValueError(f"DTM coverage incomplete: {(~np.isfinite(h)).sum()} missing vertices; no fabricated terrain.")
     base = float(h.min())
     heights = h-base
+    if mapped_lines is not None:
+        from world_builder.road_grade import condition_terrain
+        heights,grade=condition_terrain(heights,step,mapped_lines,road_network["styles"],footprint,sample_surface)
+        road_network["visual_grade"]=grade
     terrain = terrain_mesh(heights, step)
-    road = road_mesh(local, heights, step, args.road_width,mapped_lines)
+    road = road_mesh(local, heights, step, road_width,mapped_lines)
     # Write manifest last; a failed input cannot silently become a successful real-data build.
     texture = None
     if args.orthophoto:
@@ -327,12 +332,21 @@ def build(args):
     context=None
     meshes=[("Terrain", terrain, [0.23, 0.31, 0.15, 1]),
             ("Road", road, [0.12, 0.12, 0.12, 1])]
+    if mapped_lines is not None:
+        from world_builder.road_grade import marking_lines
+        dashes=marking_lines(mapped_lines,road_network["styles"],local)
+        road_network["illustrative_dash_count"]=len(dashes)
+        if dashes:
+            # Thin strip on exactly the same graded TIN.
+            marks=road_mesh(local,heights,step,.12,dashes)
+            marks[0][:,1]+=.018
+            meshes.append(("RoadMarkings",marks,[.79,.79,.74,1]))
     if getattr(args,"osm_context",False):
         from world_builder.context import build_context
         context, context_meshes=build_context(crs,west,north,span,local,args.road_width,
-                                              heights,step,out,sample_surface,options=road_options,synthetic=args.synthetic,road_footprint=footprint,art_origin=art_origin)
+                                              heights,step,out,sample_surface,options=road_options,synthetic=args.synthetic,road_footprint=footprint,art_origin=art_origin,road_lines=mapped_lines,road_styles=road_network["styles"] if road_network else None)
         meshes.extend(context_meshes)
-        verge=road_mesh(local,heights,step,args.road_width+1.5,mapped_lines)
+        verge=road_mesh(local,heights,step,road_width+1.5,mapped_lines)
         verge[0][:,1]-=.03
         meshes.append(("RoadVerge",verge,[.36,.33,.27,1]))
     context_triangles=int(sum(len(m[1][2])//3 for m in meshes[2:]))
@@ -344,7 +358,7 @@ def build(args):
         meshes.extend(rings)
     write_glb(out/"world.glb",meshes)
     path_y = sample_surface(heights, local[:, 0], local[:, 1], step)+ROAD_CLEARANCE_M
-    # Centreline height is sampled from the terrain; road grading is a future stage.
+    # Replay height follows the conditioned visual surface; GPX chainage unchanged.
     route_xyz = np.column_stack([local[:, 0], path_y, local[:, 1]])
     raw_y = sample_surface(heights, raw_local[:,0], raw_local[:,1], step)+ROAD_CLEARANCE_M
     raw_xyz = np.column_stack([raw_local[:,0],raw_y,raw_local[:,1]])
@@ -383,7 +397,7 @@ def build(args):
                                  if alignment else "Lightly smoothed GPX horizontal alignment (max 2 m), not OSM-snapped.",
                                  "Road geometry independent of GPX alignment; candidate replay may leave mapped asphalt. No GPX patch roads."
                                  if road_network else "Unmapped GPX geometry preview only; not a mapped-world build.",
-                                 "Road draped on DTM; no bridge, tunnel, camber or engineered road grading.",
+                                 "Mapped road corridor visually graded from DTM, capped at 2 m cut/fill; no surveyed grade, bridge or tunnel engineering. Centre markings are illustrative.",
                                  "Mapped context and proxy structures/vegetation; no surveyed height or actual scanned material."
                                  if context else "No vegetation, land-cover or buildings in this build.",
                                  "Vertical datum inherited from DTM; verify before combining datasets."])

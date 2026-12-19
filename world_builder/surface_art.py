@@ -17,18 +17,20 @@ def network_uv(coords,lines,width,repeat_m=ROAD_REPEAT_M):
     No implicit segment between separate road lines. Junction UVs are approximate.
     """
     coords=np.asarray(coords,dtype=float)
-    starts=[];deltas=[];lens=[];chains=[]
-    for route in lines:
+    from world_builder.road_network import widths_for
+    starts=[];deltas=[];lens=[];chains=[];segment_widths=[]
+    for route,w in zip(lines,widths_for(lines,width)):
         route=np.asarray(route,dtype=float)
         delta=np.diff(route,axis=0);lengths=np.linalg.norm(delta,axis=1)
         if not len(lengths):continue
-        starts.append(route[:-1]);deltas.append(delta);lens.append(lengths)
+        starts.append(route[:-1]);deltas.append(delta);lens.append(lengths);segment_widths.append(np.full(len(lengths),w))
         chains.append(np.r_[0.,np.cumsum(lengths[:-1])])
     if not starts:raise ValueError("Empty road network")
     start,delta,lengths,chain=map(np.concatenate,(starts,deltas,lens,chains))
     valid=lengths>1e-8
-    if not valid.any() or width<=0 or repeat_m<=0:raise ValueError("Invalid corridor UV parameters")
+    if not valid.any() or repeat_m<=0:raise ValueError("Invalid corridor UV parameters")
     start,delta,lengths,chain=start[valid],delta[valid],lengths[valid],chain[valid]
+    segment_widths=np.concatenate(segment_widths)[valid]
     out=[]
     for p in np.array_split(coords,max(1,int(np.ceil(len(coords)/256)))):
         diff=p[:,None,:]-start
@@ -37,7 +39,7 @@ def network_uv(coords,lines,width,repeat_m=ROAD_REPEAT_M):
         i=np.argmin(np.sum(residual**2,axis=2),axis=1);j=np.arange(len(p))
         v=residual[j,i];d=delta[i];n=lengths[i]
         lateral=(d[:,0]*v[:,1]-d[:,1]*v[:,0])/n
-        out.append(np.column_stack([np.clip(.5+lateral/width,0,1),(chain[i]+t[j,i]*n)/repeat_m]))
+        out.append(np.column_stack([np.clip(.5+lateral/segment_widths[i],0,1),(chain[i]+t[j,i]*n)/repeat_m]))
     return np.concatenate(out,axis=0)
 
 def _normal(h,path,strength,wrap_x=True):
@@ -52,7 +54,7 @@ def _rgb(gray,tint):
     return np.clip(gray[...,None]*np.asarray(tint),0,255).astype(np.uint8)
 
 def road_maps(out,noise,size=1024):
-    """24 m periodic V, bounded U. No painted lane markings or surveyed defects."""
+    """24 m periodic V, bounded U. Markings are separate geometry; no surveyed defects."""
     rng=np.random.default_rng(39041)
     # About 5:1 aspect in world metres; use a rectangular map to avoid
     # stretching aggregate along the 24m chainage repeat.
@@ -65,11 +67,11 @@ def road_maps(out,noise,size=1024):
     wear=tracks*(.55+.45*np.cos(v*2+.65))
     edge=np.exp(-np.minimum(u,1-u)/.033)*(.70+.30*np.sin(v*13+coarse*3))
     # Variation without fabricated potholes or crisp repetitive fake markings.
-    base=79+(coarse-.5)*11+(fine-.5)*17+(small-.5)*13+(grain-.5)*14+wear*7+edge*9
+    base=118+(coarse-.5)*5+(fine-.5)*9+(small-.5)*13+(grain-.5)*16+wear*5+edge*4
     rgb=_rgb(base,[1.012,1,.975])
     rgb=np.clip(rgb.astype(float)+edge[...,None]*np.array([9,7,1]),0,255).astype(np.uint8)
     Image.fromarray(rgb).save(out/"road-corridor-color.png")
-    _normal(.12*coarse+.35*fine+.33*small+.20*grain,out/"road-corridor-normal.png",1.3,False)
+    _normal(.12*coarse+.35*fine+.33*small+.20*grain,out/"road-corridor-normal.png",.65,False)
     rough=np.clip(218+20*edge-19*wear+(fine-.5)*14,0,255).astype(np.uint8)
     Image.fromarray(rough).save(out/"road-corridor-roughness.png")
     # Full-width underlying verge: only outer 0.75m each side visible. Soft
@@ -129,4 +131,26 @@ def architecture_maps(out,noise,size=512):
     for y in (70,276,455):d.rectangle((293,y,476,y+14),fill=(105,91,65))
     d.ellipse((450,260,463,273),fill=(169,143,90));atlas.save(out/"building-openings.png")
 
-ART_FILES=["road-corridor-color.png","road-corridor-normal.png","road-corridor-roughness.png","verge-corridor.png","verge-corridor-normal.png","wall-stone-color.png","wall-stone-normal.png","wall-render-color.png","wall-render-normal.png","roof-slate-color.png","roof-slate-normal.png","building-openings.png"]
+def roadside_maps(out,noise,size=512):
+    rng=np.random.default_rng(8904)
+    # Original dry-stone pattern: irregular staggered slabs, dark joints,
+    # muted slate-grey and green lichen. Tile edges wrap.
+    y,x=np.mgrid[:size,:size]
+    coarse=noise(rng,size,20);fine=noise(rng,size,130)
+    yy=y/size*12+.12*np.sin(x/size*2*np.pi*4)+.18*(coarse-.5)
+    row=np.floor(yy).astype(int);fy=yy-row
+    xx=x/size*10+.43*(row%2)+.19*np.sin(y/size*2*np.pi*3)+.3*(coarse-.5)
+    col=np.floor(xx).astype(int);fx=xx-col
+    mortar=(np.minimum(fy,1-fy)<.075)|(np.minimum(fx,1-fx)<.045)
+    tone=rng.uniform(-24,24,(12,10))[row%12,col%10]
+    height=np.where(mortar,.05,.36+.5*fine)
+    grey=np.where(mortar,51,112+tone+24*(fine-.5)+18*(coarse-.5))
+    rgb=_rgb(grey,[1.01,1.025,1.0])
+    Image.fromarray(rgb).save(out/"roadside-stone.png")
+    _normal(height,out/"roadside-stone-normal.png",2.4)
+    # Dense leaf clumps, not a solid single-colour green wall.
+    leaf=noise(rng,size,100);clump=noise(rng,size,26)
+    grey=50+38*clump+26*leaf
+    Image.fromarray(_rgb(grey,[.66,1.05,.43])).save(out/"roadside-hedge.png")
+
+ART_FILES=["roadside-stone.png","roadside-stone-normal.png","roadside-hedge.png","road-corridor-color.png","road-corridor-normal.png","road-corridor-roughness.png","verge-corridor.png","verge-corridor-normal.png","wall-stone-color.png","wall-stone-normal.png","wall-render-color.png","wall-render-normal.png","roof-slate-color.png","roof-slate-normal.png","building-openings.png"]

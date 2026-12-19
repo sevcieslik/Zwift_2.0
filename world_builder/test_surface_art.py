@@ -6,7 +6,7 @@ from PIL import Image
 from shapely.geometry import box, Polygon
 from world_builder.build import sample_surface
 from world_builder.context import building_meshes, periodic_noise
-from world_builder.surface_art import corridor_uv, road_maps, architecture_maps, ART_FILES
+from world_builder.surface_art import corridor_uv, road_maps, architecture_maps, roadside_maps, ART_FILES
 
 class SurfaceArtTests(unittest.TestCase):
     def test_corridor_uv_is_across_and_along_route(self):
@@ -43,6 +43,7 @@ class SurfaceArtTests(unittest.TestCase):
             out=Path(temp)
             road_maps(out,periodic_noise,256)
             architecture_maps(out,periodic_noise,256)
+            roadside_maps(out,periodic_noise,256)
             for f in ART_FILES:
                 with Image.open(out/f) as im:
                     self.assertGreater(im.width,0)

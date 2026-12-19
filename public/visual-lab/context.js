@@ -204,15 +204,15 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
     tex('water-normal.png',THREE.NoColorSpace,1),tex('foliage.png',THREE.SRGBColorSpace),tex('tree-impostor.png',THREE.SRGBColorSpace),tex('needle-foliage.png',THREE.SRGBColorSpace),tex('conifer-impostor.png',THREE.SRGBColorSpace),
     tex('wall-stone-color.png',THREE.SRGBColorSpace),tex('wall-stone-normal.png',THREE.NoColorSpace),
     tex('wall-render-color.png',THREE.SRGBColorSpace),tex('wall-render-normal.png',THREE.NoColorSpace),
-    tex('roof-slate-color.png',THREE.SRGBColorSpace),tex('roof-slate-normal.png',THREE.NoColorSpace),tex('building-openings.png',THREE.SRGBColorSpace)
+    tex('roof-slate-color.png',THREE.SRGBColorSpace),tex('roof-slate-normal.png',THREE.NoColorSpace),tex('building-openings.png',THREE.SRGBColorSpace),tex('roadside-stone.png',THREE.SRGBColorSpace),tex('roadside-stone-normal.png',THREE.NoColorSpace),tex('roadside-hedge.png',THREE.SRGBColorSpace)
   ]);
   const failed=loaded.find(r=>r.status==='rejected');if(failed)throw failed.reason;
-  const [ground,roughness,detail,road,roadNormal,roadRough,verge,vergeNormal,waterNormal,foliage,impostor,needle,coniferImpostor,stone,stoneNormal,render,renderNormal,slate,slateNormal,openings]=loaded.map(r=>r.value);
+  const [ground,roughness,detail,road,roadNormal,roadRough,verge,vergeNormal,waterNormal,foliage,impostor,needle,coniferImpostor,stone,stoneNormal,render,renderNormal,slate,slateNormal,openings,dryStone,dryStoneNormal,hedge]=loaded.map(r=>r.value);
   // glTF UV convention applies to generated ground maps; PlaneGeometry foliage convention is conventional.
   for(const t of [foliage,impostor,needle,coniferImpostor]){t.flipY=true;t.needsUpdate=true;}
   // Corridor UVs clamp across the width and repeat along chainage.
   for(const t of [road,roadNormal,roadRough,verge,vergeNormal]){t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;}
-  for(const t of [stone,stoneNormal,render,renderNormal,slate,slateNormal]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;}
+  for(const t of [stone,stoneNormal,render,renderNormal,slate,slateNormal,dryStone,dryStoneNormal,hedge]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;}
   root.traverse(o=>{
     if(!o.isMesh)return;
     if(o.name==='Terrain'){
@@ -220,12 +220,20 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
       o.material.normalMap=detail;o.material.normalScale.set(.43,.43);o.receiveShadow=true;
     }else if(o.name==='Road'||o.name==='RoadVerge'){
       const isRoad=o.name==='Road';o.material.color.set(0xffffff);o.material.map=isRoad?road:verge;
-      o.material.normalMap=isRoad?roadNormal:vergeNormal;o.material.normalScale.set(.65,.65);
+      o.material.normalMap=isRoad?roadNormal:vergeNormal;o.material.normalScale.set(isRoad?.28:.65,isRoad?.28:.65);
       o.material.roughness=isRoad?1:.96;o.receiveShadow=true;
       if(isRoad)o.material.roughnessMap=roadRough;
       else{ // feathered gravel/soil beyond the asphalt; no elevated edge or route change
         o.material.transparent=true;o.material.depthWrite=false;o.material.alphaTest=.012;
       }
+    }else if(o.name==='RoadsideWalls'||o.name==='RoadsideHedges'){
+      const wall=o.name==='RoadsideWalls';o.material.color.set(0xffffff);
+      o.material.map=wall?dryStone:hedge;
+      if(wall){o.material.normalMap=dryStoneNormal;o.material.normalScale.set(.72,.72);}
+      o.material.roughness=.95;o.material.side=THREE.DoubleSide;o.receiveShadow=true;
+      o.castShadow=wall;
+    }else if(o.name==='RoadMarkings'){
+      o.material.roughness=.93;o.receiveShadow=true;
     }else if(o.name.startsWith('LakeSurface')){
       o.visible=profile.layers.lake;
       waterNormal.wrapS=waterNormal.wrapT=THREE.RepeatWrapping;waterNormal.needsUpdate=true;

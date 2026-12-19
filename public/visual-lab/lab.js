@@ -7,7 +7,7 @@ import {validatePack,segmentAt,localSample,validateSegment,SpareCache} from './r
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);
 const mode=params.get('renderer')==='webgpu'?'webgpu':'webgl';
 const full=params.get('full')==='1',profile=settings(params),scale=profile.scale,shadows=profile.shadows;
-const buildVersion='R04f',speed=30/3.6;
+const buildVersion='R04g',speed=30/3.6;
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,.1,10000);
 const packURL=new URL('./full-route/index.json',location.href);
 let renderer,pack,active,cache,sky,sun,shadowCell='',switching=null,preloadId=null,blockedId=null;
@@ -113,7 +113,7 @@ async function loadSegment(id){
 }
 function worldLabel(){
   const m=active.manifest;
-  $('msg').textContent=(m.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain':'Real DTM · R04f mapped roads + terrain art')
+  $('msg').textContent=(m.data_mode==='synthetic'?'SYNTHETIC TEST ONLY · not Snowdonia terrain':'Real DTM · R04g road grade + Welsh roadside art')
     +' | '+mode+' | '+profile.quality+' | '+active.loadMs+' ms load';
   if(full)$('msg').textContent+=' | segment '+active.id+'/'+pack.total_segments+' · '+pack.ready_count+' ready';
   if(m.alignment){const a=m.alignment;$('msg').textContent+=' | OSM: '+a.counts.matched+' direct, '+a.counts.transition+' transitions, '+(a.counts.unmatched+a.counts.ambiguous+a.counts.discontinuity)+' unresolved · grade holds '+a.grade_holds;}
