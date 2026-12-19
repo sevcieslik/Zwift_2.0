@@ -62,7 +62,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   $('roomCode').textContent = room.code;
   $('sDistTotal').textContent = '/ ' + (route.total / 1000).toFixed(1) + ' km';
   if(world.isPack) {
-    $('worldEngine').textContent='SVIFT R04i · świat '+world.version+' / R04g';
+    $('worldEngine').textContent='SVIFT R04j · świat '+world.version+' / R04g';
     $('attrib').textContent='Teren: DTM © Welsh Government / NRW (OGL v3.0) · Drogi: OpenFreeMap © OpenMapTiles, dane © OpenStreetMap';
   }
   else $('worldEngine').textContent='Renderer zgodności (legacy)';
@@ -773,7 +773,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   }
 
   addChat({ system: true, text: `Jesteś w przejeździe „${room.code}”. Trasa: ${route.name}. Kliknij ↪ przy kolarzu, aby do niego dołączyć.` });
-  if(world.isPack)addChat({system:true,text:'SVIFT R04i: nowy świat Snowdonii (R04g), odległość, fizyka i zapis pozostają zgodne z trasą pokoju.'});
+  if(world.isPack)addChat({system:true,text:'SVIFT R04j: nowy świat Snowdonii (R04g), odległość, fizyka i zapis pozostają zgodne z trasą pokoju.'});
   addChat({ system: true, text: route.snap ? `Trasa dopasowana do dróg OSM: ${route.snap.coverage}% punktów, średnio ${route.snap.meanOffset} m korekty.` : 'Trasa NIE jest dopasowana do dróg OSM (sprawdź okno serwera).' });
 }
 

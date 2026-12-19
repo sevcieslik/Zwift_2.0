@@ -11,7 +11,7 @@ import { applyContext } from '../visual-lab/context.js';
 import { PROFILES } from '../visual-lab/quality.mjs';
 import { WORLD_VERSION, ART_VERSION } from '../visual-lab/art.mjs';
 import { validatePack, validateSegment, segmentAt, localSample, SpareCache } from '../visual-lab/route-stream.mjs';
-import { validateChainage, visualStation, roadIndex, leftLane } from './pack-game-core.mjs';
+import { validateChainage, visualStation, roadIndex, makeRidePath, wheelPose, originShift } from './pack-game-core.mjs';
 
 const base='/visual-lab/full-route/',indexURL=base+'index.json';
 const json=async url=>{const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('Brak '+url+'; uruchom world_builder.route_pack.');return res.json();};
@@ -89,12 +89,19 @@ export class PackWorld {
       world.heightAt=sampleTerrain(manifest,gltf.scene);
       world.roadMaterials=[];gltf.scene.traverse(o=>{if(o.isMesh&&o.name==='Road')world.roadMaterials.push(o.material);});
       world.road=roadIndex(manifest.road_network);
+      world.paths=new Map([[0,makeRidePath(manifest,world.road)]]);
       return world;
     }catch(e){dispose(world);throw e;}
   }
   activate(world){
     const previous=this.active;this.active=world;this.scene.add(world.root);dispose(previous);
-    this.error='';this.shadowKey='';this.resetCamera();
+    this.error='';this.shadowKey='';
+    // A new segment has a different local origin, not a different world position.
+    // Keep the camera's interpolation state across normal scene/quality swaps.
+    if(previous&&this.rig.pos){
+      const shift=new THREE.Vector3(...originShift(previous.manifest.origin,world.manifest.origin));
+      this.rig.pos.add(shift);this.rig.look.add(shift);this.camera.position.add(shift);
+    }else this.resetCamera();
   }
   status(){
     const ground=!!this.active&&this.active.id===this.targetId&&this.active.level===this.level;
@@ -127,12 +134,16 @@ export class PackWorld {
   riderSample(rd){
     const w=this.active,d=visualStation(this.map,rd.dist);
     if(d<w.record.scene_start_m-.01||d>w.record.scene_end_m+.01)return null;
-    const p=localSample(w.manifest,d),a=localSample(w.manifest,d-7),b=localSample(w.manifest,d+7);
-    const len=Math.hypot(b[0]-a[0],b[2]-a[2])||1,dx=(b[0]-a[0])/len,dz=(b[2]-a[2])/len;
     const h=rd.me?0:((String(rd.id).split('').reduce((s,c)=>s+c.charCodeAt(0),0)%5)-2)*.12;
-    const lane=leftLane(p,dx,dz,w.road,h),y=w.heightAt(lane[0],lane[2]);
-    if(Number.isFinite(y))lane[1]=y+.06;
-    return {d,p:new THREE.Vector3(...lane),dx,dz,grade:Math.max(-.25,Math.min(.25,(b[1]-a[1])/len))};
+    if(!w.paths.has(h))w.paths.set(h,makeRidePath(w.manifest,w.road,h));
+    const path=w.paths.get(h),p=path(d);
+    let a=path(d-5),b=path(d+5),len=Math.hypot(b[0]-a[0],b[2]-a[2]);
+    if(len<.1){a=path(d-1),b=path(d+1);len=Math.hypot(b[0]-a[0],b[2]-a[2]);}
+    const dx=len>1e-6?(b[0]-a[0])/len:0,dz=len>1e-6?(b[2]-a[2])/len:1;
+    const scale=Math.max(.86,Math.min(1.14,(rd.height||178)/178));
+    const pose=wheelPose(p,dx,dz,w.heightAt,scale,w.manifest.qa.road_surface_clearance_m??.06);
+    p[1]=pose.y;
+    return {d,p:new THREE.Vector3(...p),dx,dz,grade:pose.grade};
   }
   render(dt,riders,opts={}){
     if(!this.active)return;
@@ -155,9 +166,9 @@ export class PackWorld {
     for(const [id,m] of this.riders){if(!seen.has(id)){m.group.removeFromParent();m.dispose();this.riders.delete(id);}}
     if(!me)return; // unavailable teleport: existing blocking loading UI owns screen.
     let angle=Math.atan2(me.dx,me.dz);if(this.camAng===undefined||this.rig.pos===null)this.camAng=angle;
-    let delta=Math.atan2(Math.sin(angle-this.camAng),Math.cos(angle-this.camAng));this.camAng+=delta*(1-Math.exp(-dt*3));
+    let delta=Math.atan2(Math.sin(angle-this.camAng),Math.cos(angle-this.camAng));const turn=delta*(1-Math.exp(-dt*3));this.camAng+=turn;
     const dir=new THREE.Vector3(Math.sin(this.camAng),0,Math.cos(this.camAng));
-    this.rig.update(dt,me.p,dir,this.active.heightAt,opts.warp||0,{speed:opts.speed||0,turn:dt>0?delta*.15/dt:0,rough:0});
+    this.rig.update(dt,me.p,dir,this.active.heightAt,opts.warp||0,{speed:opts.speed||0,turn:dt>0?turn/dt:0,rough:0,roadBuzz:false});
     const f=localSample(this.active.manifest,me.d+35);
     this.env=this.atmo.update(dt,this.camera.position,me.p);
     for(const m of this.active.roadMaterials){m.roughness=1-this.env.wet*.55;m.color.setScalar(1-this.env.wet*.18);}

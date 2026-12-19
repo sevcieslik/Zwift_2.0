@@ -59,3 +59,83 @@ export function leftLane(p,dx,dz,findRoad,offset=0){
   if(!test||test.hold||test.dist>test.width*.5-.32)return p;
   return [x,p[1],z];
 }
+
+// Prepare continuous corrections once per scene/lane, on a globally anchored
+// 1 m lattice. The replay distance stays authoritative. A nearest-road query
+// is NEVER made per rendered frame: at junctions that would jump between
+// competing road segments or hard eligibility thresholds. Only the small
+// correction is filtered, not the route itself (no shortcut through bends).
+export function makeRidePath(manifest,findRoad,offset=0){
+  const start=manifest.section.start_m,end=start+manifest.section.length_m;
+  const stations=[start];
+  for(let d=Math.floor(start)+1;d<end;d++)stations.push(d);
+  stations.push(end);
+  const base=d=>{
+    d=Math.max(start,Math.min(end,d))-start;
+    const a=manifest.route.distance_m,p=manifest.route.xyz;
+    let lo=0,hi=a.length-1;
+    while(hi-lo>1){const mid=(hi+lo)>>1;if(a[mid]<=d)lo=mid;else hi=mid;}
+    const f=(d-a[lo])/(a[hi]-a[lo]||1);
+    return p[lo].map((v,i)=>v+(p[hi][i]-v)*f);
+  };
+  const raw=stations.map(d=>{
+    const p=base(d),a=base(d-7),b=base(d+7);
+    const n=Math.hypot(b[0]-a[0],b[2]-a[2]);
+    if(n<.1)return {ok:false,x:0,z:0};
+    const q=leftLane(p,(b[0]-a[0])/n,(b[2]-a[2])/n,findRoad,offset);
+    return {ok:q!==p,x:q[0]-p[0],z:q[2]-p[2]};
+  });
+  const radius=8,fade=6,smoothstep=x=>x*x*(3-2*x);
+  const corr=raw.map((r,i)=>{
+    if(!r.ok)return [0,0];
+    let x=0,z=0,ws=0,clear=fade;
+    for(let j=Math.max(0,i-radius-1);j<=Math.min(raw.length-1,i+radius+1);j++){
+      const dist=Math.abs(stations[i]-stations[j]);if(dist>radius)continue;
+      const w=.5+.5*Math.cos(Math.PI*dist/radius);ws+=w;
+      x+=raw[j].x*w;z+=raw[j].z*w;
+      if(!raw[j].ok)clear=Math.min(clear,dist);
+    }
+    const k=smoothstep(clear/fade)/Math.max(ws,1e-6);
+    return [x*k,z*k];
+  });
+  return d=>{
+    const p=base(d);d=Math.max(start,Math.min(end,d));
+    let lo=0,hi=stations.length-1;
+    while(hi-lo>1){const mid=(hi+lo)>>1;if(stations[mid]<=d)lo=mid;else hi=mid;}
+    const f=(d-stations[lo])/(stations[hi]-stations[lo]||1);
+    // Continuous, piecewise-linear correction; no hard nearest-road snap.
+    p[0]+=corr[lo][0]+(corr[hi][0]-corr[lo][0])*f;
+    p[2]+=corr[lo][1]+(corr[hi][1]-corr[lo][1])*f;
+    return p;
+  };
+}
+
+// Two wheel contact heights determine chassis pitch and elevation. The
+// model's wheelbase and axle height are scaled with RiderModel's height.
+// Sample the existing triangle surface, do not smooth/raise the whole road.
+export function wheelPose(p,dx,dz,heightAt,scale=1,clearance=.06){
+  const rear=-.408*scale,front=.585*scale,axle=.335*scale,radius=.3355*scale;
+  const ground=z=>heightAt(p[0]+dx*z,p[2]+dz*z);
+  let hr=ground(rear),hf=ground(front);
+  if(!Number.isFinite(hr)||!Number.isFinite(hf))return {y:p[1],grade:0};
+  let grade=(hf-hr)/(front-rear);
+  // Correct sample for the axle's fore/aft movement when the bike tilts.
+  const sample=z=>{
+    const a=Math.atan(grade);return ground(z*Math.cos(a)-axle*Math.sin(a));
+  };
+  for(let i=0;i<2;i++){
+    const r=sample(rear),f=sample(front);if(!Number.isFinite(r)||!Number.isFinite(f))break;
+    hr=r;hf=f;
+    const a=Math.atan(grade);grade=(hf-hr)/((front-rear)*Math.cos(a));
+    grade=Math.max(-1,Math.min(1,grade));
+  }
+  const a=Math.atan(grade);
+  const y=(hr+hf)/2+clearance+radius-axle*Math.cos(a)-(rear+front)/2*Math.sin(a);
+  return {y,grade};
+}
+
+// Old scene's local coordinates expressed in the newly activated scene.
+export function originShift(oldOrigin,newOrigin){
+  return [oldOrigin.easting-newOrigin.easting,oldOrigin.elevation-newOrigin.elevation,
+    newOrigin.northing-oldOrigin.northing];
+}
