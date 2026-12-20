@@ -63,3 +63,9 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 ## R04j — 2026-12-19
 - Owner reported rider jumping. Reproduced abrupt horizontal changes in stored synthetic fixtures: nearest road per frame switched/fell out of eligibility; discontinuous correction also affected sampled terrain height.
 - IMPLEMENTED: deterministic 1m sampled lane correction smoothed over 8m with 6m eligibility taper; legacy replay/physics not changed. Wheel contact pose from existing triangle ground; camera local origin offset translated at scene swap, artificial road buzz disabled for pack game. No bake changes. Real wheel/road contact and visual UAT remain open.
+
+## R04k — 2026-12-20
+- AGREED: owner supplied UECT kit design and requests naturalistic Welsh walls, shrubs, tall grass, ditches and anatomically credible rider.
+- IMPLEMENTED: runtime roadside detail and continuous procedural character surfaces, using R04g unchanged; visual ditch proxy only, not excavation. No external asset dependency. Existing team logos used. Existing profile choices preserved, default new kit UECT.
+- IMPLEMENTED: prepare spare at start of active segment, retry every 5s; missing data remains explicit. Complete offline generation once for identical world configuration. No silent synthetic fallback.
+- HOLD: visual and FPS target UAT, actual roadside inventory/ditch geometry and real rider pose.

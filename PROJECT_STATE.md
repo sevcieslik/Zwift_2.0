@@ -1,15 +1,16 @@
-# Current project state — 2026-12-19
+# Current project state — 2026-12-20
 
-**R04j current gate: unified SVIFT game candidate, rider continuity fix**, new R04g world with R04h runtime materials in existing multiplayer game. Engineering regression PASS; actual browser/Windows GPU, trainer, multi-client, activity export and user acceptance NOT VERIFIED. No world rebuild required.
+**R04k current gate: Welsh roadside detail, improved rider anatomy and owner-supplied UECT kit in unified SVIFT.** All six hosted JS regression suites PASS; real browser/Windows art, FPS, trainer, multiplayer, activity export and complete route acceptance NOT VERIFIED. Existing R04g scenes remain compatible.
 
 - Repository: sevcieslik/Zwift_2.0; branch visual-engine-v2. Main unchanged.
-- Implementation: a920b4bd28f5feff332dbc5f587718ff278818cd
-- Checkpoint: docs/checkpoints/2026-12-19_R04j.md
-- R04j: fixed abrupt lane rematching, wheel-contact pitch/elevation, camera origin translation and disabled artificial road buzz in pack game. Numeric regression passed; real browser UAT pending. No regeneration.
-- Entry: http://localhost:3000/ — select Snowdonia Rally in the original lobby. Other routes and explicit `/?legacy=1` retain compatibility renderer. Visual Lab is QA only; former ride=1 link redirects.
-- Authoritative room/recording/HUD/physics chainage remains 121658.9 m; R04g visuals 122200.40206054566 m. Source-vertex mapping with GPX hash validation and newline-only variants. Do not confuse mapping compression error with navigation accuracy.
-- Existing panels, test manual power/time acceleration/km jump/sprint/bots, profiles, HUD, minimap, trainer, HR, voice, and GPX/TCX code retained. Four camera views, Q/E shoulder look, silent 3× FTP focus after 3s. WebGL reference for unified engine; WebGPU remains diagnostic in QA.
-- Stream one active + one next segment; no synthetic/blank terrain fallback. Missing segments pause play until ready; exit available. Restore exact R04g pack configuration when resuming.
+- Implementation: 3b7c39b93e878eed73cd9f532bd32dd0c518fd86
+- Checkpoint: docs/checkpoints/2026-12-20_R04k.md
+- The owner reached a missing segment at km 23.0 (24/123). This is incomplete offline generation, not repeated generation during gameplay. Finish the original R04g pack once; retain existing valid scene files and the exact generator config.
+- Renderer-only R04k: chipped slate stone courses and coping over existing wall proxies; leafy hedge overhangs, rushes, grass, shrubs, and shallow **visual** ditch strips with raised banks. Not surveyed roadside inventory or true excavation. Detail culls in 24m cells.
+- Continuous anatomical limb surfaces driven by IK, sculpted torso/head/shoes. Procedural, not a scanned/rigged character asset. UECT kit reference: white/red feather gradient/black jersey, black bibs with asymmetric branding, white/red socks, white shoes, red cap with black brim. New profiles default to UECT; existing choices preserved.
+- Active + one next scene; immediate spare preload and 5s retry. No fallback world. Start/jumps/load/upload can still pause; future segment with missing bake blocks until ready.
+- Entry: http://localhost:3000/ — original lobby, Snowdonia Rally. Four rider-relative cameras and shoulder look. Existing test controls, 3× FTP silent focus, physics, profile, activity and multiplayer paths preserved; real UAT not complete. Visual Lab remains QA only; other routes and explicit /?legacy=1 use compatibility renderer.
+- Original gameplay distance/physics 121658.9m; visual R04g distance 122200.402m. R04j lane smoothing and wheel contact retained.
 - Working agreement: docs/project/WORKING_AGREEMENT.md. Owner is final visual/UAT/release approver.
 
 ## Historical stage ledger (R04h and earlier)

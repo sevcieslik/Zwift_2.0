@@ -70,3 +70,8 @@
 
 ## R04j
 - Owner observed rider jumping in R04i. Nearest-road discontinuities reproduced in numeric fixtures; fixed spatially, not by altering distance or road geometry. Still possible for replay route itself to wiggle or be outside mapped asphalt; smoothed offsets are approximate and not surveyed. Wheel contact uses conditioned terrain plus surface clearance; rough real DTM and steep slopes remain to be verified. Camera continuity change not browser tested. No R04g rebuild.
+
+## R04k
+- Owner screenshot shows segment 24/123 missing at km 23.0; incomplete generation. Finish remaining R04g scenes once with identical config; do not delete ready scenes. Startup, random seeks or slow GPU upload can still pause even with a complete pack.
+- New stone/hedge/grass/ditch dressing is procedural and not a surveyed roadside inventory. Ditches are visual banks/soil strips (not excavated DTM); actual geometry and spacing may differ. Extra geometry cost and real scene seams unmeasured.
+- Rider is improved procedural anatomy and existing IK, not a scanned or professionally skinned character model. Pixel-level match to kit concept and animation/contact require real UAT. Old profiles may need explicit UECT selection.

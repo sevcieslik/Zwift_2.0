@@ -1,5 +1,11 @@
 # Change log — Visual Engine V2
 
+## R04k — 3b7c39b93e878eed73cd9f532bd32dd0c518fd86
+- Renderer-only Welsh dry-stone geometry, leafy hedge finishing, tall grass, shrubs and visual drainage banks using existing map/proxy inputs; quality-distance culling.
+- Continuous IK anatomical surfaces and updated UECT team kit using existing logo assets; old profile choices preserved.
+- Earlier bounded next-segment preload and clearer missing generation status; R04g pack unchanged.
+- Six JS suites PASS; target browser/FPS/visual and full-route UAT open. No Python builder changes.
+
 ## R04j — a920b4bd28f5feff332dbc5f587718ff278818cd
 - Continuous, cached rider lane corrections instead of hard frame-by-frame projection; wheel contact pose; scene camera rebase, no synthetic road buzz in pack game.
 - 5 JS suites PASS; numerical stored fixture audit max 2.260m -> 0.234m per 0.15m sample, no >0.5m increments. Real browser/target UAT pending, no world rebuild.

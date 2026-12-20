@@ -130,3 +130,7 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 - T-48 PASS Node: old hard lane snap reproduction and continuous correction near end of road; held line follows replay, ordinary left lane retained; numerical two-wheel contact on sloped plane at three rider scales, local-origin transform. All 5 JS suites PASS. No Python suite rerun (no Python changes; environment lacks pyproj).
 - T-49 PASS numerical audit: five stored R04f synthetic-DTM scene manifests with mapped context, step 0.15m, horizontal max 2.260m -> 0.234m overall; 11 steps >0.5m -> 0. Boundaries at 1000/2000m had correction mismatch below 1e-9m on those fixtures. This is not R04g real-data browser evidence.
 - T-50 NOT VERIFIED: user R04g real build, motion in side/chase/front/FPV at x1 and accelerated speed, wheel contact, true seam visibility; check start/1.3km/slope. Full game UAT still held.
+
+## R04k
+- T-51 PASS local: all six Node regression suites; new roadside-rider geometry/IK/kit fixture checks and geometric/semantic exclusions, LOD; existing compatibility and preload tests pass. Fixture counts in checkpoint. No Python code change; Python not rerun.
+- T-52 NOT VERIFIED: real browser R04k visual fidelity and kit matching, native GPU frame time and seam stalls in wooded/wall-rich corridor. Test all four cameras, cap and helmet, seated/standing, profile choice and wheel/road contact. Full pack 123/123 and long continuous ride remains to be demonstrated.

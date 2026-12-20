@@ -1,4 +1,23 @@
-# Next steps — 2026-12-19
+# Next steps — 2026-12-20
+
+## R04k — existing world, richer roadside and rider
+
+In the server PowerShell, stop npm with Ctrl+C, then:
+```powershell
+cd C:\Zwift_2.0
+git pull --ff-only
+npm start
+```
+Open http://localhost:3000/ and Ctrl+F5; choose Snowdonia Rally. In the existing kit editor choose **Klubowy UECT** (existing profile choices are preserved) and **Czapeczka** to match the reference cap, or keep helmet. Inspect chase, side and front views, hands/pedals and seated/standing animation. Check km 0.35, 0.53, 0.95→1.05, 2.412 in test mode at Medium, and measure native FPS/shadows in wooded and wall-rich segments.
+
+The missing segment 24/123 shown by the owner at km 23.0 must be generated once, not on every ride. In a second PowerShell:
+```powershell
+cd C:\Zwift_2.0
+.\.venv\Scripts\python.exe -m world_builder.route_pack --viewshed 1
+```
+Keep the identical original config (including any explicit --dem); omit --limit. Do not delete the R04g full-route directory. If preflight reports missing near tiles use the existing tile fill helper then resume. Wait for PACK complete / 123 ready (verify index). Ready scenes can be ridden while remaining ones bake; a missing next scene may still block. Normal load/start/jump delays remain possible even with a complete pack. No art-triggered re-bake.
+
+Prior R04j/R04i tests still apply: motion, wheel contact, camera stability, seams; trainer/HR, multiplayer, GPX/TCX; native GPU FPS. Validate visual realism and cost of detailed roadside. Ditches are render-only banks, not cut terrain; true drainage/real asset improvements remain open. No merge to main.
 
 ## R04j — smooth rider motion; one game, no terrain rebuild
 
