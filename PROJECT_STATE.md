@@ -1,5 +1,8 @@
 # Current project state — 2026-12-20
 
+**D01 Cwm Derw — technically verified candidate, target visual and FPS acceptance HOLD.** An original, fictional 20 km closed circuit runs in the existing game without DTM, OSM, GPX or a route pack. Main unchanged. See [D01 checkpoint](docs/checkpoints/2026-12-20_D01.md). Snowdonia preserved as an alternative route; existing R05 road repair remains on hold. Do not add a velodrome or expand the world before D01 acceptance.
+
+## Previous state (R04l)
 **R04l diagnostic candidate; owner rejected current overall visual quality, uneven asphalt and frame pacing. HOLD wider visual rollout.** Real target acceptance NOT VERIFIED. R04l improves model submissions, progressive preparation, diagnostics and roof variety, but deliberately does not claim road geometry repair. New priority is a road-surface/performance acceptance gate on one representative section, then wider pack. See [R05 plan](docs/project/R05_ROAD_AND_FRAME_GATE.md).
 
 - Branch visual-engine-v2, main unchanged. Implementation bacfd90f1fa771953ad5b03cec637ae3b9f9bc4a; checkpoint docs/checkpoints/2026-12-20_R04l.md.
@@ -50,3 +53,4 @@ R04f: complete 122.200402 km GPX plan, 123 overlapping 1 km core scenes, fixed 4
 Immediate work: run real route_pack on Windows (preflight, build first three if desired, then resume all); test automatic scene transitions, arbitrary chainage, towns and foliage/terrain continuity. Single-section lab remains available. No merge/release. See NEXT_STEPS and R04f checkpoint.
 
 GS01 deferred at owner's direction. Potential distant backdrop experiment only; no integration, no new dependency, no engine replacement. [Reference experiment](docs/experiments/GS01_gaussian_splatting_reference.md).
+

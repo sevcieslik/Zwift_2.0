@@ -10,6 +10,7 @@ const osm = require('./lib/osm');
 const bots = require('./lib/bots');
 const { tileHandler, MOCK: TILE_MOCK, setMockRoutes, lidarEnabled } = require('./lib/tiles');
 const segments = require('./lib/segments');
+const { ID: DESIGNED_ID, makeRoute: makeDesignedRoute } = require('./lib/designed-route');
 
 const PORT = process.env.PORT || 3000;
 const ROUTES_DIR = path.join(__dirname, 'routes');
@@ -23,14 +24,14 @@ const io = new Server(server, { maxHttpBufferSize: 1e5 });
 // ---------- Routes (GPX) ----------
 const routeCache = new Map();
 function listRoutes() {
-  if (!fs.existsSync(ROUTES_DIR)) return [];
-  return fs
-    .readdirSync(ROUTES_DIR)
-    .filter((f) => f.toLowerCase().endsWith('.gpx'))
+  const files = fs.existsSync(ROUTES_DIR) ? fs.readdirSync(ROUTES_DIR) : [];
+  return files
+    .filter((f) => f.toLowerCase().endsWith('.gpx') && f !== DESIGNED_ID + '.gpx')
+    .concat(DESIGNED_ID + '.gpx')
     .map((f) => {
       const id = f.replace(/\.gpx$/i, '');
       const r = getRoute(id);
-      return r ? { id, name: r.name, total: r.total, ascent: r.ascent, loop: r.loop } : null;
+      return r ? { id, name: r.name, total: r.total, ascent: r.ascent, loop: r.loop, synthetic: !!r.synthetic } : null;
     })
     .filter(Boolean)
     .sort((a, b) => (a.id === 'demo') - (b.id === 'demo') || a.name.localeCompare(b.name));
@@ -64,6 +65,7 @@ function mockBuildings(route) { // offline testing: a few houses beside the road
 app.get('/api/routes/:id/buildings', (req, res) => {
   const r = getRoute(req.params.id);
   if (!r) return res.status(404).json({ error: 'Nie ma takiej trasy' });
+  if (r.synthetic) return res.json([]);
   if (process.env.TILE_MOCK) return res.json(mockBuildings(r));
   res.json(osm.loadCached(ROUTES_DIR, req.params.id, 'buildings') || []);
 });
@@ -83,6 +85,11 @@ function fetchRoadsLater(id, route) {
 function getRoute(id) {
   if (!/^[\w.-]+$/.test(id)) return null;
   if (routeCache.has(id)) return routeCache.get(id);
+  if (id === DESIGNED_ID) {
+    const route=makeDesignedRoute();
+    routeCache.set(id,route);
+    return route;
+  }
   const file = path.join(ROUTES_DIR, id + '.gpx');
   if (!fs.existsSync(file)) return null;
   try {
@@ -409,7 +416,7 @@ setInterval(() => {
 
 if (TILE_MOCK) {
   const { parseGpx } = require('./lib/gpx');
-  setMockRoutes(listRoutes().map((r) => parseGpx(fs.readFileSync(path.join(ROUTES_DIR, r.id + '.gpx'), 'utf8')).points));
+  setMockRoutes(listRoutes().filter(r => !r.synthetic).map((r) => parseGpx(fs.readFileSync(path.join(ROUTES_DIR, r.id + '.gpx'), 'utf8')).points));
 }
 
 // Roads (for snapping) and buildings come from the OpenStreetMap vector tiles (baked into data/vt or
@@ -437,7 +444,7 @@ prepareOsm().finally(() => server.listen(PORT, () => {
   console.log(`GPX Ride działa na http://localhost:${PORT}${TILE_MOCK ? ' (teren: dane testowe)' : ''}`);
   console.log('Trasy:', listRoutes().map((r) => `${r.id} (${(r.total / 1000).toFixed(1)} km)`).join(', ') || 'brak');
   if (lidarEnabled() && !TILE_MOCK && process.env.PREWARM !== '0') {
-    const routes = listRoutes().map((r) => getRoute(r.id)).filter(Boolean);
+    const routes = listRoutes().filter(r => !r.synthetic).map((r) => getRoute(r.id)).filter(Boolean);
     setTimeout(() => require('./lib/prewarm').prewarm(routes).catch((e) => console.warn('Rozgrzewanie lidaru:', e.message)), 3000);
   }
 }));

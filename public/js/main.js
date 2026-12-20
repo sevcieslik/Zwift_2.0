@@ -198,7 +198,7 @@ function rideRow(r, actions) {
 function renderHistory() {
   const rides = loadRides();
   $('history').innerHTML = rides.length
-    ? rides.map((r) => rideRow(r, `<button data-dl="gpx" data-id="${r.id}">GPX</button><button data-dl="tcx" data-id="${r.id}">TCX</button><button class="danger" data-del="${r.id}">🗑</button>`)).join('')
+    ? rides.map((r) => rideRow(r, `${r.synthetic ? '' : `<button data-dl="gpx" data-id="${r.id}">GPX</button>`}<button data-dl="tcx" data-id="${r.id}">TCX</button><button class="danger" data-del="${r.id}">🗑</button>`)).join('')
     : '<p class="empty">Brak zapisanych przejazdów. Po jeździe kliknij „Zakończ” → „Zapisz w historii”.</p>';
 }
 $('history').onclick = (e) => {
@@ -214,12 +214,13 @@ function renderDraft() {
   const box = $('draftBox');
   if (!d || !d.samples || d.samples.length < 30) { box.classList.add('hidden'); return; }
   box.innerHTML = `<b>⚠️ Niezapisany przejazd</b> – jazda została przerwana (zamknięta karta lub awaria).` +
-    rideRow(d, '<button data-d="save">💾 Zapisz</button><button data-d="gpx">GPX</button><button class="danger" data-d="drop">Odrzuć</button>');
+    rideRow(d, '<button data-d="save">💾 Zapisz</button>' + (d.synthetic ? '<button data-d="tcx">TCX</button>' : '<button data-d="gpx">GPX</button>') + '<button class="danger" data-d="drop">Odrzuć</button>');
   box.classList.remove('hidden');
   box.onclick = (e) => {
     const a = e.target.closest('button')?.dataset.d;
     if (a === 'save') { saveRide(d); clearDraft(); renderDraft(); renderHistory(); }
     if (a === 'gpx') download(d, 'gpx');
+    if (a === 'tcx') download(d, 'tcx');
     if (a === 'drop' && confirm('Odrzucić ten przejazd?')) { clearDraft(); renderDraft(); }
   };
 }

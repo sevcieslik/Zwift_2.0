@@ -74,3 +74,13 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 - OWNER FEEDBACK: poor frame pacing, repeated/no visible pitched roofs, asphalt waves, dissatisfaction with overall progress. Current art/release not accepted.
 - IMPLEMENTED diagnostic: batch static rider meshes by material, precompute ring math, spatial distance tier, cooperative asset preparation, RAF frame pacing and adaptive resolution (toggle). Runtime roof variety; no rebuild of R04g.
 - PROPOSED priority: road and frame pacing first. Treat road as independent engineered visual surface, reconcile with terrain and wheels; quantify on real route and pass representative 1km UAT before scaling. No new decorative art until gate. See docs/project/R05_ROAD_AND_FRAME_GATE.md.
+
+
+
+## D01 design direction — 2026-12-20
+- Owner acts as sponsor; technical/art decisions delegated to developer. Keep original routes and main, add a fictional circuit as the reference ride. No replicas of another game or actual terrain.
+- D01 authored horizontal and vertical geometry is authority for physics and road, not DTM, GPS or terrain drape. Exact road triangle samples are authority for wheel position.
+- 20 km closed circuit, one authored KOM, one sprint, left-hand riding. No velodrome, extra gameplay or larger course until quality gate.
+- One lightweight in-memory scene assembly on join; no offline world-pack build or map fetch for designed route. Visibility and LOD are independent of gameplay.
+- TCX without position, no invented GPS/GPX.
+- Technical candidate, not visual sign-off or guarantee of hardware FPS.

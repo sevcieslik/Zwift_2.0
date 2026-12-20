@@ -32,6 +32,8 @@ jobs:
       - run: node scripts/test-pack-game.mjs
       - run: node scripts/test-roadside-rider.mjs
       - run: node scripts/test-frame-building.mjs
+      - run: node scripts/test-designed-world.mjs
+      - run: node scripts/test-designed-server.mjs
       - run: node --input-type=module --check < public/visual-lab/ride-play.js
       - run: node --input-type=module --check < public/js/ride.js
       - run: python -m world_builder.route_pack --synthetic --viewshed 1 --limit 2

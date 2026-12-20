@@ -8,6 +8,7 @@ const DRAFT = 'gpxride.draft';
 export class Recorder {
   constructor(route, profile) {
     this.routeId = route.id;
+    this.synthetic = !!route.synthetic;
     this.routeName = route.name;
     this.lat0 = route.origin.lat;
     this.lon0 = route.origin.lon;
@@ -25,11 +26,11 @@ export class Recorder {
   add({ x, y, ele, power, hr, cadence, speed }) {
     const lat = this.lat0 + y / this.ky;
     const lon = this.lon0 + x / this.kx;
-    this.samples.push([Date.now(), +lat.toFixed(7), +lon.toFixed(7), +ele.toFixed(1), +this.ridden.toFixed(1),
+    this.samples.push([Date.now(), this.synthetic ? null : +lat.toFixed(7), this.synthetic ? null : +lon.toFixed(7), +ele.toFixed(1), +this.ridden.toFixed(1),
       Math.round(power), Math.round(hr), Math.round(cadence), +speed.toFixed(2), this.seg]);
   }
   toJSON() {
-    return { id: this.id, routeId: this.routeId, routeName: this.routeName, profile: this.profile, samples: this.samples, date: this.samples[0] ? this.samples[0][0] : Date.now() };
+    return { id: this.id, routeId: this.routeId, routeName: this.routeName, synthetic: this.synthetic, profile: this.profile, samples: this.samples, date: this.samples[0] ? this.samples[0][0] : Date.now() };
   }
 }
 
@@ -67,6 +68,7 @@ const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
 const xmlEsc = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
 
 export function toGPX(ride) {
+  if (ride.synthetic) throw new Error('Trasa fikcyjna nie ma współrzędnych GPS. Użyj TCX.');
   const out = [];
   out.push('<?xml version="1.0" encoding="UTF-8"?>');
   out.push('<gpx creator="GPX Ride" version="1.1" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd http://www.garmin.com/xmlschemas/TrackPointExtension/v1 http://www.garmin.com/xmlschemas/TrackPointExtensionv1.xsd">');
@@ -101,7 +103,8 @@ export function toTCX(ride) {
   let seg = null;
   for (const [t, lat, lon, ele, dist, p, hr, cad, v, sg] of s) {
     if (sg !== seg) { if (seg !== null) out.push('    </Track>'); out.push('    <Track>'); seg = sg; }
-    out.push(`     <Trackpoint><Time>${iso(t)}</Time><Position><LatitudeDegrees>${lat}</LatitudeDegrees><LongitudeDegrees>${lon}</LongitudeDegrees></Position>` +
+    out.push(`     <Trackpoint><Time>${iso(t)}</Time>` +
+      (ride.synthetic ? '' : `<Position><LatitudeDegrees>${lat}</LatitudeDegrees><LongitudeDegrees>${lon}</LongitudeDegrees></Position>`) +
       `<AltitudeMeters>${ele}</AltitudeMeters><DistanceMeters>${dist}</DistanceMeters>` +
       (hr ? `<HeartRateBpm><Value>${hr}</Value></HeartRateBpm>` : '') +
       (cad ? `<Cadence>${Math.min(254, cad)}</Cadence>` : '') +
@@ -143,3 +146,4 @@ export function deleteRide(id) {
 export function saveDraft(ride) { try { localStorage.setItem(DRAFT, JSON.stringify(ride)); } catch { /* ignore */ } }
 export function loadDraft() { try { return JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch { return null; } }
 export function clearDraft() { try { localStorage.removeItem(DRAFT); } catch { /* ignore */ } }
+

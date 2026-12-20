@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## D01 — Cwm Derw technical candidate
+- Original 20 km closed route, authored profile (327 m ascent), 5.7 km KOM and 350 m sprint. No DTM/OSM/GPX or offline world pack for this route.
+- Smooth independent 6.1 m road with actual triangle wheel contact, crowned cross-fall, shoulders and ditch, mixed woods, meadows, moor, lake, dry-stone walls, varied pitched-roof buildings, distance culling. Existing gameplay, UECT kit, cameras and test tools reused.
+- Synthetic records deliberately have no geographic coordinates; TCX supported, GPX blocked. Snowdonia unchanged. Nine JS suites pass (including D01 scene and server API/multiplayer smoke). GPU/browser/visual and trainer UAT not verified.
+
 ## R04l — bacfd90f1fa771953ad5b03cec637ae3b9f9bc4a
 - Rider batches preserve 18,330 triangles while nominal submissions fall 105 -> 41; distant visual animation/cull, adaptive render scale and frame diagnostics. Cooperative preparation, no world re-bake.
 - Approximate roof slopes/varied facade finishes from existing mapped footprint geometry, no new data. Seven JS suites PASS; target performance/visual unverified.
@@ -94,3 +99,4 @@ Documentation-only project setup: requirements, decision ledger, live state, tes
 - Owner benchmark revealed WebGPU lighting issue and rough road footprint; neither renderer selected.
 
 Baseline original game main: 5fc104810538c7e4c810be2995b275c636604f99.
+

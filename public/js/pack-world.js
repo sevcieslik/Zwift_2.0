@@ -210,7 +210,7 @@ export class PackWorld {
     let delta=Math.atan2(Math.sin(angle-this.camAng),Math.cos(angle-this.camAng));const turn=delta*(1-Math.exp(-dt*3));this.camAng+=turn;
     const dir=new THREE.Vector3(Math.sin(this.camAng),0,Math.cos(this.camAng));
     this.rig.update(dt,me.p,dir,this.active.heightAt,opts.warp||0,{speed:opts.speed||0,turn:dt>0?turn/dt:0,rough:0,roadBuzz:false});
-    const f=localSample(this.active.manifest,me.d+35);
+    const f=localSample(this.active.manifest,this.isDesigned?(me.d+35)%this.track.total:me.d+35);
     this.env=this.atmo.update(dt,this.camera.position,me.p);
     for(const m of this.active.roadMaterials){m.roughness=1-this.env.wet*.55;m.color.setScalar(1-this.env.wet*.18);}
     const far=Math.min(this.scene.fog.far,this.active.manifest.qa.viewshed_extent_m*.67);

@@ -49,19 +49,32 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   $('lobby').classList.add('hidden');
   $('ride').classList.remove('hidden');
   try{
-    if(route.id==='snowdonia-rally'&&!legacyRequested){
+    if(route.synthetic){
+      $('loading').classList.remove('hidden','fade');
+      $('ldWhere').textContent='Cwm Derw · 20 km';
+      $('ldTiles').textContent='Przygotowuję autorską scenę w pamięci';
+      $('ldNote').textContent='Bez pobierania map i generowania pakietu DTM.';
+      $('ldSkip').classList.add('hidden');$('ldBack').classList.add('hidden');
+      const {DesignedWorld}=await import('./designed-world.js');
+      world=await DesignedWorld.create($('view'),route,{seed:code});
+      $('loading').classList.add('hidden');
+    }else if(route.id==='snowdonia-rally'&&!legacyRequested){
       const {PackWorld}=await import('./pack-world.js');
       world=await PackWorld.create($('view'),route,{seed:code});
     }else world=new World($('view'),route,{lidar:config.lidar,seed:code});
   }catch(e){
     socket.emit('room:leave');socket.close();
+    $('loading').classList.add('hidden');
     $('ride').classList.add('hidden');$('lobby').classList.remove('hidden');
-    onError?.('Nie można uruchomić świata: '+e.message+' (awaryjny renderer: /?legacy=1)');
+    onError?.('Nie można uruchomić świata: '+e.message+(route.synthetic?'':' (awaryjny renderer: /?legacy=1)'));
     return;
   }
   $('roomCode').textContent = room.code;
   $('sDistTotal').textContent = '/ ' + (route.total / 1000).toFixed(1) + ' km';
-  if(world.isPack) {
+  if(world.isDesigned){
+    $('worldEngine').textContent='SVIFT D01 · Cwm Derw';
+    $('attrib').textContent='Cwm Derw · fikcyjny krajobraz zaprojektowany dla SVIFT';
+  }else if(world.isPack) {
     $('worldEngine').textContent='SVIFT R04l · świat '+world.version+' / R04g';
     $('attrib').textContent='Teren: DTM © Welsh Government / NRW (OGL v3.0) · Drogi: OpenFreeMap © OpenMapTiles, dane © OpenStreetMap';
   }
@@ -166,7 +179,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     $('ldWhere').textContent = where || '';
     $('ldSkip').classList.add('hidden');
     $('ldBack').classList.toggle('hidden',!world.isPack);
-    $('ldNote').textContent=world.isPack?'Wczytywany jest tylko potrzebny fragment trasy. Brakujące segmenty wymagają dokończenia generatora.':'Zwykle kilka sekund.';
+    $('ldNote').textContent=world.isDesigned?'Autorska pętla, bez DTM i pobierania map.':world.isPack?'Wczytywany jest tylko potrzebny fragment trasy. Brakujące segmenty wymagają dokończenia generatora.':'Zwykle kilka sekund.';
     for (const id of ['ldGround', 'ldObjects']) $(id).classList.remove('done', 'active');
   }
   function endLoading() {
@@ -498,6 +511,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     $('summarySegs').innerHTML = state.segDone.length || Object.keys(state.results).length
       ? `<h3 style="margin:8px 0 0">🏆 Premie${state.rideOns ? ` · 👍 ${state.rideOns} ride on` : ''}</h3>` + resultsHtml() : (state.rideOns ? `<p>👍 Dostałeś ${state.rideOns} ride on</p>` : '');
     for (const id of ['eSave', 'eGpx', 'eTcx']) $(id).disabled = !s;
+    $('eGpx').classList.toggle('hidden',!!route.synthetic);
     $('eMsg').textContent = state.saved ? 'Zapisano w historii ✔' : '';
     $('endModal').classList.remove('hidden');
   }
@@ -505,7 +519,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   $('eResume').onclick = () => { state.paused = false; $('endModal').classList.add('hidden'); };
   $('eSave').onclick = () => {
     if (saveRide(recorder.toJSON())) { state.saved = true; clearDraft(); $('eMsg').textContent = 'Zapisano w historii ✔ (znajdziesz go w menu w „Moje przejazdy”)'; }
-    else $('eMsg').textContent = 'Brak miejsca w przeglądarce – pobierz plik GPX/TCX.';
+    else $('eMsg').textContent = 'Brak miejsca w przeglądarce – pobierz plik TCX.';
   };
   $('eGpx').onclick = () => download(recorder.toJSON(), 'gpx');
   $('eTcx').onclick = () => download(recorder.toJSON(), 'tcx');
@@ -790,7 +804,8 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   }
 
   addChat({ system: true, text: `Jesteś w przejeździe „${room.code}”. Trasa: ${route.name}. Kliknij ↪ przy kolarzu, aby do niego dołączyć.` });
-  if(world.isPack)addChat({system:true,text:'SVIFT R04k: nowy świat Snowdonii (R04g), odległość, fizyka i zapis pozostają zgodne z trasą pokoju.'});
+  if(world.isDesigned)addChat({system:true,text:'SVIFT D01: autorski świat Cwm Derw. Pętla 20 km, bez danych mapowych.'});
+  else if(world.isPack)addChat({system:true,text:'SVIFT R04k: nowy świat Snowdonii (R04g), odległość, fizyka i zapis pozostają zgodne z trasą pokoju.'});
   addChat({ system: true, text: route.snap ? `Trasa dopasowana do dróg OSM: ${route.snap.coverage}% punktów, średnio ${route.snap.meanOffset} m korekty.` : 'Trasa NIE jest dopasowana do dróg OSM (sprawdź okno serwera).' });
 }
 

@@ -140,3 +140,14 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 - T-54 PASS geometry only: five stored R04f synthetic-DTM manifests/GLBs, 698 connected roof components, 105 raised flat eligible components; finite output. Actual R04g map and art UAT NOT VERIFIED.
 - T-55 PASS audit execution: stored 5-segment synthetic pack, writes read-only road flags; outside asphalt retained, no real-road validation.
 - T-56 NOT VERIFIED: real laptop native solo/group frame pacing, segment transition/upload and automatic resolution, one 30–45s run each at same km/view/weather; capture panel JSON. Need real R04g audit and actual worst road km. UAT gate remains HOLD.
+
+
+
+## D01 gate (2026-12-20)
+| Test | Evidence | Status |
+|---|---|---|
+| Deterministic 20 km loop, profile/slope/radius, exact road buffer and triangle wheel contact, 0.5 m pose sweep, TCX privacy, 7 scene samples | scripts/test-designed-world.mjs; metrics JSON | PASS |
+| Offline route API, route menu records, empty map buildings, actual room join/update across lap, 2 bots | scripts/test-designed-server.mjs | PASS |
+| Previous seven JS regression suites | local Node 24 | PASS |
+| Target browser visual, loading/shader upload, FPS/P95, repeat lap and quality switches | user device; no browser here | NOT VERIFIED |
+| Physical FTMS trainer, real ride recording/export and full end-to-end UAT | target device | NOT VERIFIED |

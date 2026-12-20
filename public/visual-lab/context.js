@@ -114,7 +114,7 @@ export async function makeWoodland(context,foliage,impostor,needle,coniferImpost
   for(const r of context.trees){
     const wait=slice();if(wait)await wait;
     let ds=Infinity;for(const p of route)ds=Math.min(ds,(p[0]-r[0])**2+(p[2]-r[2])**2);
-    const tier=corridorTier(Math.sqrt(ds),profile),variant=r[5],size=tier==='far'?96:48;
+    const tier=corridorTier(Math.sqrt(ds),profile),variant=r[5],size=tier==='far'?(profile.treeCellFar??96):(profile.treeCellNear??48);
     const x=Math.floor(r[0]/size)*size,z=Math.floor(r[2]/size)*size,key=[tier,variant,x,z].join('/');
     if(!bins.has(key))bins.set(key,{tier,variant,x,z,size,rows:[]});
     bins.get(key).rows.push(r);counts[tier]++;
@@ -141,6 +141,8 @@ export async function makeWoodland(context,foliage,impostor,needle,coniferImpost
     for(const c of cells){
       const distance=Math.sqrt(cellDistanceSquared(position.x,position.z,c.x,c.z,c.size));
       const level=survey?c.tier:cameraTier(distance,c.tier,profile,c.active);
+      if(!survey&&distance>(profile.maxTreeDistance??Infinity)){c.levels[c.active].sub.visible=false;continue;}
+      c.levels[c.active].sub.visible=true;
       if(level!==c.active){
         c.levels[c.active].sub.visible=false;c.levels[level].sub.visible=true;c.active=level;
       }

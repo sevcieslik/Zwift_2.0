@@ -1,5 +1,19 @@
 # Next steps — 2026-12-20
 
+## D01 — Cwm Derw test first
+
+Stop npm server with Ctrl+C. Run from the Windows checkout on visual-engine-v2:
+
+```powershell
+cd C:\Zwift_2.0
+git pull --ff-only
+$env:OSM_SNAP="0"
+$env:PREWARM="0"
+npm start
+```
+
+The two environment values only bypass map preparation/prewarm for the older real routes while evaluating D01. Use a fresh PowerShell or remove the variables for normal Snowdonia use. Ctrl+F5 at http://localhost:3000/, choose **Cwm Derw — Mountain Circuit (fikcyjna)** and join in test mode. No Python, DTM, GPX, or segment generator needed. Quality Medium, speed ×1; record 30–45 seconds alone and with bots at km 0.6, 3.6, 6.9, 9.3, 13.0, 17.0 and around lap wrap. Capture FPS/P95 and matching screenshots. Proposed gate: stable baseline >=30 FPS, P95 <=40 ms on GTX 1050 Ti Max-Q at Medium 1x or adaptive; 60 FPS goal. No repeated loading screen in continuous ride, no visible wheel penetration or asphalt waves. Finish one full loop; verify TCX and trainer separately. If D01 does not meet gate, fix quality/performance on representative sections before expanding or adding features. Checkpoint: docs/checkpoints/2026-12-20_D01.md.
+
 ## R04l diagnostic candidate — no world re-bake
 
 Stop npm server with Ctrl+C:
@@ -133,3 +147,4 @@ Open http://localhost:3000/visual-lab/?renderer=webgl&quality=medium. At 0–30m
 6. GS01 is deferred. If revisited, consider only opt-in distant visual background with permitted sources and independently measured quality/performance; do not change road or primary engine.
 
 Record separate stage acceptance and checkpoint at safe boundaries. Preserve main/legacy gameplay.
+

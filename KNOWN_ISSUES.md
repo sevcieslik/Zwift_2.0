@@ -80,3 +80,10 @@
 - Owner reports ongoing poor fluidity with bots and severe asphalt waves, plus repetitive flat-looking houses. Prior R04j wheel pose correction does not fix road mesh. Existing R04g grade conditioner is nearest-line 4m TIN with a 2m cut/fill cap and local blend, possible residual bends/large crossfall and line-end mismatches. User screenshot confirms unacceptable visual result, exact real geometry needs audit. No pretend fix via texture or camera smoothing.
 - R04l batch count is nominal model submissions, not measured FPS. Cooperative scheduling mitigates some CPU stalls but GLB parse, upload, dispose and shader work may still hitch. Auto scale can sacrifice resolution, toggle for controlled comparison; true GPU/CPU bottleneck still unmeasured.
 - Roofs use deterministic footprint-driven visual approximation; irregular/massive buildings may remain flat, pitches and materials not surveyed. Actual browser appearance not verified.
+
+
+
+## D01 holds (2026-12-20)
+- D01 art is authored procedural proxy content; actual naturalistic fidelity, sky, water, material transitions and human/avatar quality have not been visually verified. Rider retained from R04l.
+- No hardware GPU/FPS or WebGL screenshot in this environment. CPU geometry/culling estimates are not GPU measurements. Browser initial build/shader upload and complete loop/quality switch/trainer UAT pending.
+- Snowdonia road waves and segment availability remain unresolved in R04g/R04l; D01 bypasses that data path, does not fix it.
