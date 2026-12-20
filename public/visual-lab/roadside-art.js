@@ -18,7 +18,7 @@ export function readBarrierSlices(mesh){
         width:Math.hypot(a[0]-b[0],a[2]-b[2])};
     };
     const a=end(i+12),b=end(i+16),l=Math.hypot(a.x-b.x,a.z-b.z);
-    if(l<.25||l>3||a.width<.3||a.width>1.4||b.width<.3||b.width>1.4||a.top-a.bottom<.35||b.top-b.bottom<.35)return [];
+    if(l<.25||l>3||a.width<.3||a.width>1.4||b.width<.3||b.width>1.4||a.top-a.bottom<.35||b.top-b.bottom<.35)continue;
     rows.push({a,b,l});
   }
   return rows;
@@ -57,7 +57,7 @@ function boxes(root){
   // Projected building wall/roof triangle bboxes are conservative exclusions.
   const bins=new Map(),cell=8;
   root.traverse(o=>{
-    if(!o.isMesh||!/^Buildings(StoneWalls|RenderWalls|Roofs)/.test(o.name))return;
+    if(!o.isMesh||!/^Buildings(Walls|StoneWalls|RenderWalls|Roofs)/.test(o.name))return;
     const p=o.geometry.attributes.position,idx=o.geometry.index;
     for(let j=0;j<(idx?.count||p.count);j+=3){
       const ids=[0,1,2].map(k=>idx?idx.getX(j+k):j+k);
@@ -158,14 +158,15 @@ function polylineSamples(line,spacing){
     out.push({x:a[0]+dx*L*t,z:a[2]+dz*L*t,nx:-dz,nz:dx,dx,dz});
   }return out;
 }
-export function makeRoadsideArt(root,manifest,profile,foliage,labelImage,labelAt=null){
+function* buildRoadsideArt(root,manifest,profile,foliage,labelImage,labelAt=null){
   const group=new THREE.Group();group.name='R04k detailed Welsh roadside';const cells=[];
   const origin=manifest.origin,h=terrainSampler(manifest,root);
   const low=profile.quality==='low',radius=low?55:profile.quality==='high'?140:95;
   const stones=[[],[],[],[]],bush=[[],[],[]],grass=[[],[],[]],palette=[0x686963,0x85837b,0x949184,0x62696a,0x777a6c,0x92978b,0x7e8076,0x69644f];
   let stoneCount=0,hedgeCount=0;
-  const forSlice=(mesh,wall)=>{
+  function* forSlice(mesh,wall){
     for(const {a,b,l} of readBarrierSlices(mesh)){
+      yield;
       const r=rand(seed(origin.easting+a.x,a.z-origin.northing)),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l,angle=Math.atan2(-dz,dx);
       const mid=t=>[a.x+(b.x-a.x)*t,a.bottom+(b.bottom-a.bottom)*t,a.z+(b.z-a.z)*t,a.top+(b.top-a.top)*t,a.width+(b.width-a.width)*t];
       if(wall){
@@ -200,7 +201,7 @@ export function makeRoadsideArt(root,manifest,profile,foliage,labelImage,labelAt
     }
   };
   const wm=root.getObjectByName('RoadsideWalls'),hm=root.getObjectByName('RoadsideHedges');
-  if(wm)forSlice(wm,true);if(hm&&profile.layers.grass)forSlice(hm,false);
+  if(wm)yield* forSlice(wm,true);if(hm&&profile.layers.grass)yield* forSlice(hm,false);
   let total=0;
   const stoneMat=new THREE.MeshStandardMaterial({roughness:.96,flatShading:true,color:0xffffff});
   const shrubMat=new THREE.MeshStandardMaterial({map:foliage,alphaTest:.37,side:THREE.DoubleSide,roughness:.94});
@@ -224,11 +225,14 @@ export function makeRoadsideArt(root,manifest,profile,foliage,labelImage,labelAt
     const cross=[.42,.53,.68,.84,1.02,1.12],elev=[.015,.09,.018,.018,.14,.025];
     const colors=[0x66723e,0x586039,0x33372a,0x3a3d2b,0x616c3e,0x737a44];
     for(const [i,line] of lines.entries()){
+      yield;
       const st=styles[i];if(!st||st.grade_hold||!['trunk','primary','secondary','tertiary','minor'].includes(st.road_class))continue;
       const samples=polylineSamples(line,1.2),w=st.width_m/2;
       for(const side of [-1,1]){
         let prev=null;
+        let sampleIndex=0;
         for(const s of samples){
+          if((sampleIndex++&31)===0)yield;
           const r=rand(seed(origin.easting+s.x,s.z-origin.northing)+side*891);
           const xx=s.x+s.nx*side*(w+.88),zz=s.z+s.nz*side*(w+.88);
           if(!near(xx,zz)){prev=null;continue;}
@@ -270,12 +274,14 @@ export function makeRoadsideArt(root,manifest,profile,foliage,labelImage,labelAt
       }
     }
   }
-  for(let i=0;i<4;i++)total+=batch(group,stones[i],chippedStone(i),stoneMat,radius,cells,!low);
+  for(let i=0;i<4;i++){yield;total+=batch(group,stones[i],chippedStone(i),stoneMat,radius,cells,!low);}
   for(let i=0;i<3;i++){
+    yield;
     total+=batch(group,bush[i],shrubPrototype(i,low),shrubMat,radius+18,cells,false);
     total+=batch(group,grass[i],grassPrototype(i,low?6:10),grassMat,radius,cells,false);
   }
   for(const o of ditchBins.values()){
+    yield;
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(o.c,3));g.setIndex(o.idx);g.computeVertexNormals();
     const m=new THREE.Mesh(g,ditchMat);m.receiveShadow=true;group.add(m);const count=o.idx.length/3;total+=count;cells.push({mesh:m,x:o.x,z:o.z,size:24,radius,count});
   }
@@ -283,4 +289,13 @@ export function makeRoadsideArt(root,manifest,profile,foliage,labelImage,labelAt
     let n=0;for(const c of cells){const dx=Math.max(c.x-p.x,0,p.x-c.x-c.size),dz=Math.max(c.z-p.z,0,p.z-c.z-c.size);c.mesh.visible=survey||dx*dx+dz*dz<(c.radius+(c.mesh.visible?8:0))**2;if(c.mesh.visible)n+=c.count;}return n;
   }
   return {group,triangles:total,counts:{stones:stoneCount,hedgeClusters:hedgeCount,grass:grassCount,shrubs:shrubCount,ditchQuads},update};
+}
+
+export function makeRoadsideArt(...args){const g=buildRoadsideArt(...args);while(true){const s=g.next();if(s.done)return s.value;}}
+export async function makeRoadsideArtAsync(...args){
+  const g=buildRoadsideArt(...args);let started=performance.now();
+  while(true){
+    const s=g.next();if(s.done)return s.value;
+    if(performance.now()-started>5){await new Promise(r=>setTimeout(r,0));started=performance.now();}
+  }
 }

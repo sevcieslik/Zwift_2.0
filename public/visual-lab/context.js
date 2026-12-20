@@ -3,8 +3,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { materialData, skyData, terrainTint } from './art.mjs';
 import { corridorTier, cellDistanceSquared, cameraTier } from './quality.mjs';
-import {makeRoadsideArt} from './roadside-art.js';
+import {improveBuildings,improveBuildingsAsync} from './building-art.js';
+import {makeRoadsideArt,makeRoadsideArtAsync} from './roadside-art.js';
 
+function slicer(enabled){
+  let start=performance.now();
+  return ()=>enabled&&performance.now()-start>5?new Promise(resolve=>setTimeout(()=>{start=performance.now();resolve();},0)):null;
+}
 function random(seed) {
   return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
 }
@@ -97,7 +102,7 @@ function distantPrototype(variant){
   }
   return merge(parts);
 }
-export function makeWoodland(context,foliage,impostor,needle,coniferImpostor,route,profile){
+export async function makeWoodland(context,foliage,impostor,needle,coniferImpostor,route,profile){
   const group=new THREE.Group();group.name='Mapped woodland LOD';
   const bark=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95});
   const leaf=new THREE.MeshStandardMaterial({map:foliage,alphaTest:.36,side:THREE.DoubleSide,vertexColors:true,roughness:.86});
@@ -105,7 +110,9 @@ export function makeWoodland(context,foliage,impostor,needle,coniferImpostor,rou
   const needleMat=new THREE.MeshStandardMaterial({map:needle,alphaTest:.34,side:THREE.DoubleSide,vertexColors:true,roughness:.93});
   const coniferDistant=new THREE.MeshStandardMaterial({map:coniferImpostor,alphaTest:.46,side:THREE.DoubleSide,vertexColors:true,roughness:.96});
   const bins=new Map(),protos=new Map(),counts={near:0,mid:0,far:0},trianglesByTier={near:0,mid:0,far:0},cells=[];
+  const slice=slicer(profile.cooperative);
   for(const r of context.trees){
+    const wait=slice();if(wait)await wait;
     let ds=Infinity;for(const p of route)ds=Math.min(ds,(p[0]-r[0])**2+(p[2]-r[2])**2);
     const tier=corridorTier(Math.sqrt(ds),profile),variant=r[5],size=tier==='far'?96:48;
     const x=Math.floor(r[0]/size)*size,z=Math.floor(r[2]/size)*size,key=[tier,variant,x,z].join('/');
@@ -113,6 +120,7 @@ export function makeWoodland(context,foliage,impostor,needle,coniferImpostor,rou
     bins.get(key).rows.push(r);counts[tier]++;
   }
   for(const {tier,variant,x,z,size,rows} of bins.values()){
+    const wait=slice();if(wait)await wait;
     const levels={},choices=tier==='near'?['near','mid','far']:tier==='mid'?['mid','far']:['far'];
     for(const level of choices){
       const key=level+'/'+variant,sub=new THREE.Group(),conifer=variant>=3;
@@ -159,16 +167,18 @@ function grassGeometry(variant,blades){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
-function makeGroundCover(rows,profile){
+async function makeGroundCover(rows,profile){
   const group=new THREE.Group();group.name='Procedural roadside grass LOD';
   const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide});
   const bins=new Map(),geos=[0,1,2].map(v=>grassGeometry(v,profile.grassBlades));let triangles=0;
-  const size=32,cells=[];
+  const size=32,cells=[],slice=slicer(profile.cooperative);
   for(const r of rows){
+    const wait=slice();if(wait)await wait;
     const x=Math.floor(r[0]/size)*size,z=Math.floor(r[2]/size)*size,k=[x,z,r[5]].join('/');
     if(!bins.has(k))bins.set(k,{x,z,rows:[]});bins.get(k).rows.push(r);
   }
   for(const {x,z,rows:subset} of bins.values()){
+    const wait=slice();if(wait)await wait;
     const count=instantiate(group,geos[subset[0][5]],mat,subset,false);
     triangles+=count;cells.push({x,z,count,mesh:group.children.at(-1)});
   }
@@ -192,15 +202,16 @@ function dataTex(im,colorspace,owned,repeat=false){
   t.anisotropy=8;if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;
   t.needsUpdate=true;owned?.push(t);return t;
 }
-function shadeTerrain(mesh,labelImage,manifest){
+async function shadeTerrain(mesh,labelImage,manifest,cooperative){
   // Read semantic map at vertex density, nearest only; never alter the map.
   const canvas=document.createElement('canvas'),size=505;canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
   ctx.drawImage(labelImage,0,0,size,size);
   const labels=ctx.getImageData(0,0,size,size).data;
   const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal,uv=mesh.geometry.attributes.uv;
-  const o=manifest.origin,span=manifest.grid.extent_m,out=new Float32Array(p.count*3);
+  const o=manifest.origin,span=manifest.grid.extent_m,out=new Float32Array(p.count*3),slice=slicer(cooperative);
   for(let i=0;i<p.count;i++){
+    if((i&255)===0){const wait=slice();if(wait)await wait;}
     const x=p.getX(i),z=p.getZ(i);
     const k=(Math.min(size-1,Math.floor(uv.getX(i)*size))+Math.min(size-1,Math.floor(uv.getY(i)*size))*size)*4;
     const edge=Math.max(0,Math.min(1,Math.min(x,z,span-x,span-z)/110));
@@ -246,7 +257,7 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
     if(o.name==='Terrain'){
       o.material.color.set(0xffffff);o.material.map=ground;o.material.roughness=1;o.material.roughnessMap=roughness;
       o.material.normalMap=detail;o.material.normalScale.set(.55,.55);o.receiveShadow=true;
-      if(!manifest.files.orthophoto)shadeTerrain(o,landcover.image,manifest);
+
     }else if(o.name==='Road'||o.name==='RoadVerge'){
       const isRoad=o.name==='Road';o.material.color.set(0xffffff);o.material.map=isRoad?road:verge;
       o.material.normalMap=isRoad?roadNormal:vergeNormal;o.material.normalScale.set(isRoad?.28:.65,isRoad?.28:.65);
@@ -278,10 +289,12 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
     }
     o.material.needsUpdate=true;
   });
-  const trees=makeWoodland({...context,trees:profile.layers.trees?context.trees:[]},foliage,impostor,needle,coniferImpostor,manifest.route.xyz,profile);scene.add(trees.group);
-  const grass=makeGroundCover(profile.layers.grass?(context.ground_cover||[]):[],profile);scene.add(grass.group);
-  const roadside=makeRoadsideArt(root,manifest,profile,foliage,landcover.image);scene.add(roadside.group);
-  return {treeTriangles:trees.triangles,grassTriangles:grass.triangles+roadside.triangles,roadsideCounts:roadside.counts,treeTiers:trees.trianglesByTier,treeCounts:trees.counts,update:(p,s)=>({grass:grass.update(p,s)+roadside.update(p,s),trees:trees.update(p,s)})};
+  const buildings=await (profile.cooperative?improveBuildingsAsync:improveBuildings)(root,manifest,{slate,stoneMap:stone,renderMap:render,renderNormal});
+  const terrain=root.getObjectByName('Terrain');if(terrain&&!manifest.files.orthophoto)await shadeTerrain(terrain,landcover.image,manifest,profile.cooperative);
+  const trees=await makeWoodland({...context,trees:profile.layers.trees?context.trees:[]},foliage,impostor,needle,coniferImpostor,manifest.route.xyz,profile);scene.add(trees.group);
+  const grass=await makeGroundCover(profile.layers.grass?(context.ground_cover||[]):[],profile);scene.add(grass.group);
+  const roadside=await (profile.cooperative?makeRoadsideArtAsync:makeRoadsideArt)(root,manifest,profile,foliage,landcover.image);scene.add(roadside.group);
+  return {treeTriangles:trees.triangles,grassTriangles:grass.triangles+roadside.triangles,roadsideCounts:roadside.counts,buildings,treeTiers:trees.trianglesByTier,treeCounts:trees.counts,update:(p,s)=>({grass:grass.update(p,s)+roadside.update(p,s),trees:trees.update(p,s)})};
 }
 export function makeSky(){
   const im=skyData(),stride=im.width*4,flipped=new Uint8Array(im.data.length);

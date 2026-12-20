@@ -1,5 +1,5 @@
 // R04h presentation only. Original deterministic texture data; no route rebuild.
-export const ART_VERSION='R04k';
+export const ART_VERSION='R04l';
 export const WORLD_VERSION='R04g';
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const smooth=t=>t*t*(3-2*t);

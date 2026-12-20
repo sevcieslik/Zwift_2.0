@@ -38,11 +38,13 @@ export class AnatomicalLimb{
     g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
     this.mesh=new THREE.Mesh(g,materials);this.mesh.frustumCulled=false;
     this.mesh.castShadow=true;this.segments=segments;
+    this.unit=Array.from({length:segments+1},(_,i)=>[Math.sin(i/segments*Math.PI*2),Math.cos(i/segments*Math.PI*2)]);
+    for(const ring of this.rings){const [rx,rz]=dims(this.profile,ring.t),sock=this.kind==='leg'&&ring.band===2?1.032:1;ring.rx=rx;ring.rz=rz;ring.sock=sock;}
     this.p=V(0,0,0);this.before=V(0,0,0);this.after=V(0,0,0);this.tan=V(0,0,0);this.forward=V(0,0,0);this.cross=V(0,0,0);
   }
   update(a,b,c){
     const {p,before,after,tan,forward,cross,segments}=this,g=this.mesh.geometry,positions=g.attributes.position,normals=g.attributes.normal;
-    for(const {t,offset,band} of this.rings){
+    for(const {t,offset,rx,rz,sock} of this.rings){
       centre(a,b,c,t,p);centre(a,b,c,t-.012,before);centre(a,b,c,t+.012,after);
       tan.subVectors(after,before).normalize();
       // The lateral axis stays stable through the entire pedal cycle;
@@ -50,9 +52,8 @@ export class AnatomicalLimb{
       cross.set(-1,0,0).addScaledVector(tan,tan.x);
       if(cross.lengthSq()<.01)cross.set(0,0,-1).addScaledVector(tan,tan.z);
       cross.normalize();forward.crossVectors(cross,tan).normalize();
-      const [rx,rz]=dims(this.profile,t),sock=this.kind==='leg'&&band===2?1.032:1;
       for(let i=0;i<=segments;i++){
-        const a=i/segments*Math.PI*2,s=Math.sin(a),c=Math.cos(a),k=offset+i;
+        const [s,c]=this.unit[i],k=offset+i;
         const x=cross.x*s*rx*sock+forward.x*c*rz*sock,y=cross.y*s*rx*sock+forward.y*c*rz*sock,z=cross.z*s*rx*sock+forward.z*c*rz*sock;
         positions.setXYZ(k,p.x+x,p.y+y,p.z+z);
         const nx=cross.x*s/rx+forward.x*c/rz,ny=cross.y*s/rx+forward.y*c/rz,nz=cross.z*s/rx+forward.z*c/rz,n=Math.hypot(nx,ny,nz)||1;

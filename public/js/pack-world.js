@@ -6,6 +6,7 @@ import { KITS } from './kits.js';
 import { CameraRig } from './camera.js';
 import { Atmosphere } from './atmosphere.js';
 import { WarpFX } from './warp.js';
+import { FrameBudget } from './frame-budget.mjs';
 import { QUALITY } from './quality.js';
 import { applyContext } from '../visual-lab/context.js';
 import { PROFILES } from '../visual-lab/quality.mjs';
@@ -46,7 +47,7 @@ export class PackWorld {
   }
   constructor(canvas,route,pack,map,opts){
     this.isPack=true;this.version=ART_VERSION;this.track=new Track(route);this.pack=pack;this.map=map;this.level=QUALITY.level;
-    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1;
     this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(58,1,.12,10000);
@@ -57,11 +58,14 @@ export class PackWorld {
     this.riders=new Map();this.active=null;this.targetId=null;this.requested=null;this.lastTry=-Infinity;this.prefetchAt=-Infinity;
     this.cache=new SpareCache(id=>this.load(id),dispose);this.error='';this.shadowKey='';
     this.terrain={status:()=>this.status(),forceRebuild:false}; // legacy loading API; no duplicated legacy terrain.
+    this.autoScale=true;this.performanceStats={};this.preloadMs=0;this.transitionMs=0;this.lodAt=null;
     this.applyQuality();window.addEventListener('resize',()=>this.resize());
   }
   applyQuality(){
     this.level=QUALITY.level;const p=PROFILES[this.level];
-    this.renderer.setPixelRatio(Math.min(this.level==='high'?1.5:1,window.devicePixelRatio||1));
+    const max=Math.min(this.level==='high'?1.5:1,window.devicePixelRatio||1);
+    this.budget=new FrameBudget(max,this.autoScale);
+    this.renderer.setPixelRatio(max);
     this.renderer.shadowMap.enabled=this.level!=='low';
     this.atmo.setShadowSize(this.level==='low'?0:p.shadowSize);
     this.shadowKey='';this.resize();
@@ -70,6 +74,21 @@ export class PackWorld {
     const c=this.renderer.domElement,w=c.clientWidth||innerWidth,h=c.clientHeight||innerHeight;
     this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.fx.setSize(w,h);
   }
+  setAutoScale(on){this.autoScale=on;this.setRenderScale(this.budget.setEnabled(on));}
+  setRenderScale(scale){
+    if(Math.abs(this.renderer.getPixelRatio()-scale)<.001)return;
+    this.renderer.setPixelRatio(scale);this.resize();
+  }
+  observeFrame(ms,now,valid){
+    const report=this.budget.observe(ms,now,valid);
+    if(report){this.setRenderScale(report.scale);this.performanceStats={...this.performanceStats,...report};}
+  }
+  diagnostics(){
+    const {calls,triangles}=this.renderer.info.render;
+    return {...this.performanceStats,calls,triangles,scale:this.renderer.getPixelRatio(),
+      segment:this.active?.id,ready:this.pack.ready_count,total:this.pack.total_segments,preload:!!this.cache.job,
+      preloadMs:this.preloadMs,transitionMs:this.transitionMs,models:this.riders.size};
+  }
   resetCamera(){this.rig.pos=null;this.camAng=undefined;}
   async refresh(){
     const pack=validatePack(await json(indexURL),WORLD_VERSION);
@@ -77,24 +96,32 @@ export class PackWorld {
     this.pack=pack;return pack;
   }
   async load(id){
-    const pack=await this.refresh(),record=pack.segments[id-1],level=this.level;
+    const started=performance.now(),pack=await this.refresh(),record=pack.segments[id-1],level=this.level;
     if(record?.status!=='ready')throw Error('Brak wygenerowanego segmentu '+id+'/'+pack.segments.length+' ('+pack.ready_count+' gotowych). Dokończ generator świata; nie jest to pobieranie gotowego segmentu.');
     const url=new URL(base+record.manifest,location.href),manifest=validateSegment(await json(url),pack,record);
     const root=new THREE.Group(),textures=[],world={id,record,manifest,root,textures,level};
     try{
       const folder=new URL('.',url),gltf=await new GLTFLoader().loadAsync(new URL(manifest.files.mesh,folder).href);
       root.add(gltf.scene);
-      const profile={...PROFILES[level],quality:level,layers:{trees:true,grass:true,far:true,lake:true}};
+      const profile={...PROFILES[level],cooperative:true,quality:level,layers:{trees:true,grass:true,far:true,lake:true}};
       world.stats=await applyContext(root,gltf.scene,manifest,profile,folder.href,textures);
       world.heightAt=sampleTerrain(manifest,gltf.scene);
       world.roadMaterials=[];gltf.scene.traverse(o=>{if(o.isMesh&&o.name==='Road')world.roadMaterials.push(o.material);});
       world.road=roadIndex(manifest.road_network);
-      world.paths=new Map([[0,makeRidePath(manifest,world.road)]]);
+      world.paths=new Map();
+      for(const lane of [0,-.24,-.12,.12,.24]){
+        await new Promise(resolve=>setTimeout(resolve,0));
+        world.paths.set(lane,makeRidePath(manifest,world.road,lane));
+      }
+      // Warm material programs before the scene boundary. The road/vegetation
+      // buffers may still upload on first actual draw; do not promise no stalls.
+      if(this.renderer.compileAsync&&this.renderer.extensions.has('KHR_parallel_shader_compile'))await this.renderer.compileAsync(root,this.camera,this.scene);
+      this.preloadMs=performance.now()-started;
       return world;
     }catch(e){dispose(world);throw e;}
   }
   activate(world){
-    const previous=this.active;this.active=world;this.scene.add(world.root);dispose(previous);
+    const started=performance.now(),previous=this.active;this.active=world;this.scene.add(world.root);dispose(previous);
     this.error='';this.shadowKey='';this.prefetchAt=-Infinity;
     // A new segment has a different local origin, not a different world position.
     // Keep the camera's interpolation state across normal scene/quality swaps.
@@ -102,6 +129,7 @@ export class PackWorld {
       const shift=new THREE.Vector3(...originShift(previous.manifest.origin,world.manifest.origin));
       this.rig.pos.add(shift);this.rig.look.add(shift);this.camera.position.add(shift);
     }else this.resetCamera();
+    this.lodAt=null;this.transitionMs=performance.now()-started;
   }
   status(){
     const ground=!!this.active&&this.active.id===this.targetId&&this.active.level===this.level;
@@ -148,9 +176,14 @@ export class PackWorld {
   }
   render(dt,riders,opts={}){
     if(!this.active)return;
-    const seen=new Set();let me=null;
+    const started=performance.now(),seen=new Set();let me=null;
+    const self=riders.find(r=>r.me),own=self?this.riderSample(self):null;
     for(const rd of riders){
-      const s=this.riderSample(rd);if(!s)continue;
+      const s=rd.me?own:this.riderSample(rd);if(!s)continue;
+      // Only models within a generous spatial corridor are drawn, not every
+      // cyclist in the padded scene. Preserve all riders in gameplay/HUD.
+      const rDist=own?s.p.distanceTo(own.p):0,maxDist=this.level==='high'?380:260;
+      if(!rd.me&&rDist>maxDist+(this.riders.has(rd.id)?25:0))continue;
       seen.add(rd.id);let m=this.riders.get(rd.id);
       const key=rd.name+'|'+rd.height+'|'+JSON.stringify(rd.appearance);
       if(m&&m.key!==key){m.group.removeFromParent();m.dispose();m=null;}
@@ -160,8 +193,15 @@ export class PackWorld {
         m.key=key;this.riders.set(rd.id,m);this.scene.add(m.group);
       }
       m.group.position.copy(s.p);m.group.rotation.set(0,Math.atan2(s.dx,s.dz),0);m.group.rotateX(-Math.atan(s.grade));
-      m.group.visible=!rd.me||!this.rig.fpv;m.animate(dt,rd.speed,rd.cadence,{wkg:rd.wkg||0,grade:s.grade});
-      if(m.label)m.label.visible=this.camera.position.distanceTo(s.p)>9;
+      m.group.visible=!rd.me||!this.rig.fpv;
+      // Keep close cyclists full speed. Far mesh updates are cheaper but their
+      // translation/heading still updates every frame. No gameplay changes.
+      m.poseDt=(m.poseDt||0)+dt;
+      const poseStep=rd.me||rDist<32?0:rDist<85?1/30:1/15;
+      if(m.group.visible&&m.poseDt>=poseStep){
+        m.animate(Math.min(m.poseDt,.15),rd.speed,rd.cadence,{wkg:rd.wkg||0,grade:s.grade});m.poseDt=0;
+      }
+      if(m.label)m.label.visible=rDist<110&&this.camera.position.distanceTo(s.p)>9;
       if(rd.me)me={...s,rd,m};
     }
     for(const [id,m] of this.riders){if(!seen.has(id)){m.group.removeFromParent();m.dispose();this.riders.delete(id);}}
@@ -178,6 +218,15 @@ export class PackWorld {
     const step=PROFILES[this.level].shadowStep,key=[Math.round(me.p.x/step),Math.round(me.p.y/step),Math.round(me.p.z/step),
       Math.round(this.atmo.sunDir.x*30),Math.round(this.atmo.sunDir.y*30),Math.round(this.atmo.sunDir.z*30),this.sun.castShadow].join('/');
     if(this.shadowKey!==key){this.shadowKey=key;this.sun.shadow.needsUpdate=true;}
-    this.active.stats.update(me.p,false);this.fx.update(dt,opts.warp||0,new THREE.Vector3(f[0],f[1]+1,f[2]));this.fx.render();
+    if(!this.lodAt||this.lodAt.distanceToSquared(me.p)>9){
+      this.active.counts=this.active.stats.update(me.p,false);
+      this.lodAt=me.p.clone();
+    }
+    this.fx.update(dt,opts.warp||0,new THREE.Vector3(f[0],f[1]+1,f[2]));
+    const submitted=performance.now();this.fx.render();
+    this.performanceStats.cpuSceneMs=submitted-started;
+    this.performanceStats.cpuSubmitMs=performance.now()-submitted;
+    this.performanceStats.trees=this.active.counts?.trees||0;
+    this.performanceStats.grass=this.active.counts?.grass||0;
   }
 }

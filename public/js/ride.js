@@ -62,7 +62,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   $('roomCode').textContent = room.code;
   $('sDistTotal').textContent = '/ ' + (route.total / 1000).toFixed(1) + ' km';
   if(world.isPack) {
-    $('worldEngine').textContent='SVIFT R04k · świat '+world.version+' / R04g';
+    $('worldEngine').textContent='SVIFT R04l · świat '+world.version+' / R04g';
     $('attrib').textContent='Teren: DTM © Welsh Government / NRW (OGL v3.0) · Drogi: OpenFreeMap © OpenMapTiles, dane © OpenStreetMap';
   }
   else $('worldEngine').textContent='Renderer zgodności (legacy)';
@@ -121,10 +121,17 @@ export async function startRide({ code, routeId, profile, start, onError }) {
     world.terrain.forceRebuild = true; // trees, forests and ground maps follow the new level
     addChat({ system: true, text: `Grafika: ${QUALITY.label}.` });
   };
-  { // frames per second, so you can see what the quality setting does
-    let frames = 0, t0 = performance.now();
-    const tick = () => { frames++; const t = performance.now(); if (t - t0 > 1000) { $('fpsInfo').textContent = `${Math.round((frames * 1000) / (t - t0))} klatek/s`; frames = 0; t0 = t; } requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
+  // Read actual game frame intervals, not a duplicate requestAnimationFrame loop.
+  let fpsFrames=0,fpsStart=performance.now();
+  $('perfTools').classList.toggle('hidden',!world.isPack);
+  if(world.isPack){
+    $('autoScale').onchange=()=>world.setAutoScale($('autoScale').checked);
+    $('perfCopy').onclick=async()=>{
+      const info={...world.diagnostics(),km:state.dist/1000,quality:QUALITY.level,view:world.rig.view,
+        speedKmh:physics.v*3.6,timeScale:state.timeScale,userAgent:navigator.userAgent};
+      try{await navigator.clipboard.writeText(JSON.stringify(info,null,2));$('perfCopy').textContent='Skopiowano pomiar';}
+      catch{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(info,null,2)],{type:'application/json'}));a.download='svift-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+    };
   }
   $('weatherBtn').onclick = () => { $('weatherPanel').classList.toggle('hidden'); $('weatherBtn').classList.toggle('on', !$('weatherPanel').classList.contains('hidden')); };
   const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -670,8 +677,18 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   let last = performance.now();
   let uiTimer = 0;
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
+    const frameMs=now-last,dt=Math.min(.1,frameMs/1000);
+    last=now;
+    if(world.isPack)world.observeFrame(frameMs,now,!state.loading&&!document.hidden);
+    fpsFrames++;
+    if(now-fpsStart>=1000){
+      const fps=Math.round(fpsFrames*1000/(now-fpsStart));fpsFrames=0;fpsStart=now;
+      $('fpsInfo').textContent=fps+' klatek/s';
+      if(world.isPack&&state.test){
+        const d=world.diagnostics(),f=(v)=>Number.isFinite(v)?v.toFixed(1):'–';
+        $('perfInfo').textContent=fps+' FPS | P95 '+f(d.p95)+' ms | '+Math.round(d.scale*100)+'% | '+d.calls+' wywołań | '+Math.round(d.triangles/1000)+'k tris | '+d.models+' kolarzy | segment '+(d.segment||'–')+'/'+d.total+(d.preload?' · preload':'');
+      }
+    }
     simulate();
     const me = myAbs();
     const waiting = waitingForEvent();

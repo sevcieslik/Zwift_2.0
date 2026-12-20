@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kitMaterials } from './kits.js';
 import { AnatomicalLimb, sculptTorso, sculptHead, shoeSurface } from './rider-mesh.mjs';
 
@@ -116,8 +117,28 @@ const G = {
   bottle: new THREE.CylinderGeometry(0.035, 0.035, 0.2, 14),
 };
 
+// Merge only direct, static children with identical single material. Keep wheel,
+ // crank and body transforms as separate animation nodes, and never merge skin bands.
+export function batchStatic(parent,exclude=new Set(),shared=new Set()){
+  const groups=new Map();
+  for(const m of parent.children){
+    if(!m.isMesh||exclude.has(m)||Array.isArray(m.material)||!m.geometry.index)continue;
+    if(!groups.has(m.material))groups.set(m.material,[]);
+    groups.get(m.material).push(m);
+  }
+  for(const [mat,meshes] of groups){
+    if(meshes.length<2)continue;
+    const parts=meshes.map(m=>{m.updateMatrix();return m.geometry.clone().applyMatrix4(m.matrix);});
+    const g=mergeGeometries(parts,false);for(const q of parts)q.dispose();
+    if(!g)continue;
+    const m=new THREE.Mesh(g,mat);m.castShadow=meshes[0].castShadow;m.receiveShadow=meshes[0].receiveShadow;
+    for(const old of meshes){parent.remove(old);if(!shared.has(old.geometry))old.geometry.dispose();}
+    parent.add(m);
+  }
+}
+const SHARED_GEOMETRIES=new Set(Object.values(G));
 export class RiderModel {
-  constructor(appearance, name, { label = true, heightCm = 178, labelSprite = null } = {}) {
+  constructor(appearance, name, { label = true, heightCm = 178, labelSprite = null, batch = true } = {}) {
     const a = appearance;
     const kit = kitMaterials(a.kit, 'wrap');
     this.group = new THREE.Group();
@@ -130,6 +151,7 @@ export class RiderModel {
     // ---------- materials ----------
     const frameM = std(a.frame, 0.32, 0.35);
     const carbon = std(0x1b1d21, 0.4, 0.2);
+    carbon.side = THREE.DoubleSide;
     const black = std(0x141414, 0.6);
     const rubber = std(0x111111, 0.85);
     const silver = std(0xb8bcc2, 0.3, 0.8);
@@ -184,7 +206,8 @@ export class RiderModel {
       const hood = new THREE.Mesh(limbGeo(0.017, 0.014, 0.06, 10), black);
       place(hood, V(x, 0.865, 0.555), V(x, 0.885, 0.61), V(0, 0, 1)); bike.add(hood);
     }
-    const bottle = new THREE.Mesh(G.bottle, std(0xffffff, 0.4));
+    const bottleM=std(0xffffff,0.4);this._mats.push(bottleM);
+    const bottle = new THREE.Mesh(G.bottle,bottleM);
     bottle.position.set(0, 0.5, 0.17); bottle.rotation.x = 0.85; bike.add(bottle);
 
     // wheels
@@ -204,17 +227,19 @@ export class RiderModel {
         sp.rotation.z = ang - Math.PI / 2;
         inner.add(sp);
       }
+      if(batch)batchStatic(inner,new Set(),SHARED_GEOMETRIES);
       bike.add(w);
       this.wheels.push(w);
     }
     carbon.side = THREE.DoubleSide;
 
     // drivetrain
-    const ring = new THREE.Mesh(G.chainring, std(0x2a2a2a, 0.35, 0.6));
+    const chainringM=std(0x2a2a2a,0.35,0.6),chainM=std(0x333333,0.5,0.5);this._mats.push(chainringM,chainM);
+    const ring = new THREE.Mesh(G.chainring,chainringM);
     ring.rotation.z = Math.PI / 2; ring.position.set(-0.065, 0.27, 0); bike.add(ring);
     const cassette = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 20), silver);
     cassette.rotation.z = Math.PI / 2; cassette.position.set(-0.05, 0.335, -0.408); bike.add(cassette);
-    for (const y of [0.37, 0.165]) link(bike, V(-0.065, 0.27 + (y > 0.3 ? 0.105 : -0.105), 0), V(-0.05, 0.335 + (y > 0.3 ? 0.05 : -0.05), -0.408), 0.004, 0.004, std(0x333333, 0.5, 0.5), 5);
+    for (const y of [0.37, 0.165]) link(bike, V(-0.065, 0.27 + (y > 0.3 ? 0.105 : -0.105), 0), V(-0.05, 0.335 + (y > 0.3 ? 0.05 : -0.05), -0.408), 0.004, 0.004, chainM, 5);
     this.cranks = [];
     for (const sx of [-1, 1]) {
       const crank = new THREE.Group();
@@ -314,6 +339,10 @@ export class RiderModel {
       this.legs.push({sx,hip,limb,shoe,sole,T,S});
     }
 
+    if(batch){
+      batchStatic(bike,new Set(this.cranks.map(c=>c.pedal)),SHARED_GEOMETRIES);
+      batchStatic(body,new Set([...this.arms.flatMap(a=>[a.limb.mesh,a.glove]),...this.legs.flatMap(l=>[l.limb.mesh,l.shoe,l.sole])]),SHARED_GEOMETRIES);
+    }
     this.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     if (label && labelSprite) { this.label = labelSprite; this.label.position.y = 2.0; this.group.add(this.label); }
     this.crank = Math.random() * Math.PI * 2;
@@ -390,7 +419,7 @@ export class RiderModel {
 
   dispose() {
     this.group.traverse((o) => {
-      if (o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose();
+      if (o.geometry && !SHARED_GEOMETRIES.has(o.geometry)) o.geometry.dispose();
     });
     for (const m of this._mats) m.dispose();
     if (this.label) { this.label.material.map.dispose(); this.label.material.dispose(); }
