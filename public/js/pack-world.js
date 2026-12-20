@@ -78,7 +78,7 @@ export class PackWorld {
   }
   async load(id){
     const pack=await this.refresh(),record=pack.segments[id-1],level=this.level;
-    if(record?.status!=='ready')throw Error('Segment '+id+'/'+pack.segments.length+' nie jest gotowy. Kontynuuj generowanie pakietu.');
+    if(record?.status!=='ready')throw Error('Brak wygenerowanego segmentu '+id+'/'+pack.segments.length+' ('+pack.ready_count+' gotowych). Dokończ generator świata; nie jest to pobieranie gotowego segmentu.');
     const url=new URL(base+record.manifest,location.href),manifest=validateSegment(await json(url),pack,record);
     const root=new THREE.Group(),textures=[],world={id,record,manifest,root,textures,level};
     try{
@@ -95,7 +95,7 @@ export class PackWorld {
   }
   activate(world){
     const previous=this.active;this.active=world;this.scene.add(world.root);dispose(previous);
-    this.error='';this.shadowKey='';
+    this.error='';this.shadowKey='';this.prefetchAt=-Infinity;
     // A new segment has a different local origin, not a different world position.
     // Keep the camera's interpolation state across normal scene/quality swaps.
     if(previous&&this.rig.pos){
@@ -115,7 +115,8 @@ export class PackWorld {
     let spare=this.cache.spare?.id===id?this.cache.take(id):null;
     if(spare){if(spare.level===this.level)this.activate(spare);else dispose(spare);}
     if(this.active?.id===id&&this.active.level===this.level){
-      if(d>record.core_end_m-300&&id<this.pack.total_segments&&!this.cache.spare&&!this.cache.job&&performance.now()-this.prefetchAt>2000){
+      if(this.cache.spare&&(this.cache.spare.id!==id+1||this.cache.spare.level!==this.level)){dispose(this.cache.take(this.cache.spare.id));}
+      if(id<this.pack.total_segments&&!this.cache.spare&&!this.cache.job&&performance.now()-this.prefetchAt>5000){
         this.prefetchAt=performance.now();this.cache.prepare(id+1).catch(()=>{});
       }
       return true;

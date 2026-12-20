@@ -28,7 +28,7 @@ let move=0,up=0;
 for(let i=0;i<300;i++){move+=p.step(200,0,.033);up+=q.step(200,.10,.033);}
 assert.ok(move>up&&up>0);
 const idle=new Physics();assert.equal(idle.step(0,0,.1),0);
-assert.equal(WORLD_VERSION,'R04g');assert.equal(ART_VERSION,'R04h');
+assert.equal(WORLD_VERSION,'R04g');assert.equal(ART_VERSION,'R04k');
 const data=materialData();assert.equal(materialData(),data); // once per process / page
 for(const im of Object.values(data)){assert.equal(im.data.length,im.width*im.height*4);assert.ok(im.data.some(v=>v!==0));}
 const sky=skyData(128,64);for(let y=0;y<sky.height;y++)assert.deepEqual(sky.data.slice(y*512,y*512+4),sky.data.slice(y*512+508,y*512+512));

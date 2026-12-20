@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { materialData, skyData, terrainTint } from './art.mjs';
 import { corridorTier, cellDistanceSquared, cameraTier } from './quality.mjs';
+import {makeRoadsideArt} from './roadside-art.js';
 
 function random(seed) {
   return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
@@ -257,6 +258,7 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
     }else if(o.name==='RoadsideWalls'||o.name==='RoadsideHedges'){
       const wall=o.name==='RoadsideWalls';o.material.color.set(0xffffff);
       o.material.map=wall?dryStone:hedge;
+      if(wall)o.material.color.set(0xb8b8b0);
       if(wall){o.material.normalMap=dryStoneNormal;o.material.normalScale.set(.57,.57);}
       o.material.roughness=.95;o.material.side=THREE.DoubleSide;o.receiveShadow=true;
       o.castShadow=wall;
@@ -278,7 +280,8 @@ export async function applyContext(scene,root,manifest,profile,base="./world/",o
   });
   const trees=makeWoodland({...context,trees:profile.layers.trees?context.trees:[]},foliage,impostor,needle,coniferImpostor,manifest.route.xyz,profile);scene.add(trees.group);
   const grass=makeGroundCover(profile.layers.grass?(context.ground_cover||[]):[],profile);scene.add(grass.group);
-  return {treeTriangles:trees.triangles,grassTriangles:grass.triangles,treeTiers:trees.trianglesByTier,treeCounts:trees.counts,update:(p,s)=>({grass:grass.update(p,s),trees:trees.update(p,s)})};
+  const roadside=makeRoadsideArt(root,manifest,profile,foliage,landcover.image);scene.add(roadside.group);
+  return {treeTriangles:trees.triangles,grassTriangles:grass.triangles+roadside.triangles,roadsideCounts:roadside.counts,treeTiers:trees.trianglesByTier,treeCounts:trees.counts,update:(p,s)=>({grass:grass.update(p,s)+roadside.update(p,s),trees:trees.update(p,s)})};
 }
 export function makeSky(){
   const im=skyData(),stride=im.width*4,flipped=new Uint8Array(im.data.length);

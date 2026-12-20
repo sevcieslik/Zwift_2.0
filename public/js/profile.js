@@ -24,7 +24,7 @@ export function defaultAppearance() {
     skin: SKINS[1],
     hair: 'none', // none | ponytail
     hairColor: '#5b3a1e',
-    kit: '', // '' = own colours, 'uect' = club kit
+    kit: 'uect', // new profiles use the owner's club kit; saved choices remain
   };
 }
 
@@ -125,3 +125,4 @@ export function zoneColor(frac) {
   if (frac < 1.19) return '#ff8a1f';
   return '#ff3b30';
 }
+

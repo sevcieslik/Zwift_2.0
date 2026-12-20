@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { kitMaterials } from './kits.js';
+import { AnatomicalLimb, sculptTorso, sculptHead, shoeSurface } from './rider-mesh.mjs';
 
 // Detailed low-poly cyclist on a road bike. Units: metres. Forward = +Z, up = +Y, +X = rider's left.
 // Legs are driven by 2-bone IK so the feet stay on the pedals.
@@ -106,7 +107,9 @@ const G = {
   spoke: new THREE.CylinderGeometry(0.0012, 0.0012, 0.245, 3),
   chainring: new THREE.CylinderGeometry(0.105, 0.105, 0.006, 32),
   pedal: new THREE.BoxGeometry(0.09, 0.015, 0.07),
-  head: new THREE.SphereGeometry(0.1, 20, 16),
+  head: sculptHead(),
+  torso: sculptTorso(),
+  shoeUpper: shoeSurface(false), shoeSole: shoeSurface(true),
   helmet: new THREE.SphereGeometry(0.128, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
   glasses: new THREE.TorusGeometry(0.104, 0.017, 6, 24, Math.PI * 0.75),
   hand: new THREE.SphereGeometry(0.042, 10, 8),
@@ -230,11 +233,11 @@ export class RiderModel {
     const pelvisC = V(0, 1.03, -0.17), neck = V(0, 1.32, 0.3);
 
     // torso (jersey print: u = 0 chest, u = 0.5 back)
-    const torso = new THREE.Mesh(torsoGeo(0.5), jersey);
+    const torso = new THREE.Mesh(G.torso, jersey);
     const tDir = new THREE.Vector3().subVectors(neck, pelvisC).normalize();
     const backN = new THREE.Vector3(0, tDir.z, -tDir.y);
     place(torso, pelvisC, neck, backN.clone().negate(), 0.5);
-    torso.scale.set(1.3, pelvisC.distanceTo(neck) / 0.5 * 1.0, 0.86);
+    torso.scale.set(1, pelvisC.distanceTo(neck) / 0.5, 1);
     body.add(torso);
     const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.125, 20, 14), pelvisM);
     pelvis.position.copy(pelvisC).add(V(0, -0.02, -0.025)); pelvis.scale.set(1.25, 0.9, 1.2);
@@ -245,11 +248,7 @@ export class RiderModel {
     const neckM = new THREE.Mesh(shapeGeo([[0, 0.056], [1, 0.05]], 0.1, 12), skin);
     place(neckM, neck.clone().add(V(0, -0.02, -0.02)), headC.clone().add(V(0, -0.06, -0.04)), UP, 0.1);
     body.add(neckM);
-    const head = new THREE.Mesh(G.head, skin); head.position.copy(headC); head.scale.set(0.9, 1.04, 1.08); body.add(head);
-    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 10), skin);
-    jaw.position.copy(headC).add(V(0, -0.05, 0.035)); jaw.scale.set(1, 0.8, 1); body.add(jaw);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 8), skin);
-    nose.rotation.x = Math.PI / 2; nose.position.copy(headC).add(V(0, -0.012, 0.118)); body.add(nose);
+    const head = new THREE.Mesh(G.head, skin); head.position.copy(headC); body.add(head);
     for (const sx of [-1, 1]) {
       const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), skin);
       ear.position.copy(headC).add(V(sx * 0.092, -0.005, -0.005)); ear.scale.set(0.45, 1, 0.75); body.add(ear);
@@ -293,43 +292,26 @@ export class RiderModel {
       body.add(pt);
     }
 
-    // shoulders (deltoids) blend the torso into the sleeves
-    const deltM = kit ? kit.shoulder : std(a.jersey, 0.6);
-    if (!kit) this._mats.push(deltM);
+    // Continuous shoulder-to-wrist and hip-to-ankle surfaces. UV material
+    // bands follow the same animated joint topology, without ball joints.
+    this.arms = [];
     for (const sx of [-1, 1]) {
-      const d = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 14), deltM);
-      d.position.set(sx * 0.155, 1.285, 0.265); d.scale.set(0.95, 0.85, 1.05);
-      body.add(d);
+      const sh = V(sx * .150, 1.285, .265);
+      const hand = V(sx * .2, .9, .585);
+      const limb = new AnatomicalLimb('arm',[sleeveM,skin],{side:sx,segments:18});
+      const glove = new THREE.Mesh(G.hand, black);glove.scale.set(.85,.8,1.35);
+      body.add(limb.mesh,glove);this.arms.push({sx,sh,hand,limb,glove});
     }
-    // arms: elbows bent and slightly out, hands on the hoods
-    for (const sx of [-1, 1]) {
-      const sh = V(sx * 0.165, 1.285, 0.27);
-      const hand = V(sx * 0.2, 0.9, 0.585);
-      const elbow = ik(sh, hand, 0.29, 0.29, sh.clone().add(V(sx * 0.5, -0.35, -0.15)));
-      const hem = sh.clone().lerp(elbow, 0.55);
-      const upper = new THREE.Mesh(shapeGeo([[0, 0.062], [0.6, 0.057], [1, 0.051]], 0.16, 18), sleeveM);
-      place(upper, sh.clone().add(V(-sx * 0.02, 0.01, -0.01)), hem, V(0, 0, 1), 0.16); body.add(upper);
-      const upperSkin = new THREE.Mesh(shapeGeo([[0, 0.046], [0.5, 0.044], [1, 0.038]], 0.13, 12), skin);
-      place(upperSkin, hem, elbow, V(0, 0, 1), 0.13); body.add(upperSkin);
-      const fore = new THREE.Mesh(shapeGeo([[0, 0.039], [0.3, 0.046], [0.8, 0.034], [1, 0.03]], 0.27, 16), skin);
-      place(fore, elbow, hand.clone().add(V(0, 0.015, -0.02)), V(0, 1, 0), 0.27); body.add(fore);
-      const glove = new THREE.Mesh(G.hand, black); glove.position.copy(hand).add(V(0, 0.01, 0.01)); glove.scale.set(0.85, 0.8, 1.35); body.add(glove);
-    }
-
-    // legs (animated, IK to the pedals)
     this.legs = [];
-    const T = 0.45, S = 0.44;
-    for (const sx of [-1, 1]) {
-      const hip = V(sx * 0.088, 1.0, -0.17);
-      const thigh = new THREE.Mesh(shapeGeo([[0, 0.092], [0.3, 0.09], [0.7, 0.074], [1, 0.064]], 1, 20), shortsM);
-      const thighSkin = new THREE.Mesh(shapeGeo([[0, 0.06], [1, 0.054]], 1, 12), skin);
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), skin);
-      const calf = new THREE.Mesh(shapeGeo([[0, 0.05], [0.25, 0.06], [0.5, 0.05], [1, 0.033]], 1, 18), skin);
-      const sock = new THREE.Mesh(shapeGeo([[0, 0.056], [0.5, 0.047], [1, 0.04]], 1, 12), sockM); // a bit wider than the calf: no flicker
-      const shoe = new THREE.Mesh(shapeGeo([[0, 0.042], [0.35, 0.05], [0.8, 0.044], [1, 0.026]], 1, 14), shoeM);
-      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.012, 0.26), kit ? kit.sole : black);
-      body.add(thigh, thighSkin, knee, calf, sock, shoe, sole);
-      this.legs.push({ sx, hip, thigh, thighSkin, knee, calf, sock, shoe, sole, T, S });
+    const T=.45,S=.44;
+    for(const sx of [-1,1]){
+      const hip=V(sx*.088,1.0,-.17);
+      const shortMat=kit?(sx>0?kit.thighLeft:kit.thighRight):shortsM;
+      const sockMat=kit?(sx>0?kit.sockLeft:kit.sockRight):sockM;
+      const limb=new AnatomicalLimb('leg',[shortMat||shortsM,skin,sockMat||sockM],{side:sx,segments:22});
+      const shoe=new THREE.Mesh(G.shoeUpper,shoeM),sole=new THREE.Mesh(G.shoeSole,kit?kit.sole:black);
+      body.add(limb.mesh,shoe,sole);
+      this.legs.push({sx,hip,limb,shoe,sole,T,S});
     }
 
     this.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -373,6 +355,13 @@ export class RiderModel {
     b.rotation.z = -rock * 0.8 + (rpm > 0 ? Math.sin(this.crank) * 0.012 : 0);
     b.updateMatrix();
     this._inv = (this._inv || new THREE.Matrix4()).copy(b.matrix).invert();
+    for(const arm of this.arms){
+      const hand=arm.hand.clone().applyMatrix4(this._inv);
+      const wrist=hand.clone().add(V(0,.015,-.025));
+      const elbow=ik(arm.sh,wrist,.29,.29,arm.sh.clone().add(V(arm.sx*.5,-.35,-.15)));
+      arm.limb.update(arm.sh,elbow,wrist);
+      arm.glove.position.copy(hand).add(V(0,.012,.01));
+    }
     const L = 0.172;
     for (const { crank, pedal, sx } of this.cranks) {
       const c = this.crank + (sx > 0 ? Math.PI : 0);
@@ -388,20 +377,14 @@ export class RiderModel {
       const fd = this._fd.set(0, Math.sin(pitch), Math.cos(pitch)); // heel -> toe
       const ankle = this._ank.copy(pedal).addScaledVector(fd, -0.12).add(V(0, 0.085, 0));
       const knee = ik(leg.hip, ankle, leg.T, leg.S, leg.hip.clone().add(V(leg.sx * 0.04, 0.3, 1)), this._k);
-      const shortsEnd = this._a.copy(leg.hip).lerp(knee, 0.8);
-      place(leg.thigh, leg.hip, shortsEnd, V(0, 1, 0), 1);
-      place(leg.thighSkin, shortsEnd, knee, V(0, 1, 0), 1);
-      leg.knee.position.copy(knee);
-      place(leg.calf, knee, ankle, V(0, 0, 1), 1);
-      const sockTop = this._b.copy(knee).lerp(ankle, 0.5);
-      place(leg.sock, sockTop, ankle, V(0, 0, 1), 1);
+      leg.limb.update(leg.hip,knee,ankle);
       // road shoe: cleat (pedal) under the ball of the foot
       const heel = pedal.clone().addScaledVector(fd, -0.17).add(V(0, 0.035, 0));
       const toe = pedal.clone().addScaledVector(fd, 0.1).add(V(0, 0.022, 0));
       place(leg.shoe, heel, toe, V(0, 1, 0), 1);
-      leg.shoe.scale.set(0.88, heel.distanceTo(toe), 0.72);
-      leg.sole.position.copy(heel).lerp(toe, 0.5).add(V(0, -0.028, 0));
-      leg.sole.rotation.set(-pitch, 0, 0);
+      leg.shoe.scale.set(1, heel.distanceTo(toe), 1);
+      place(leg.sole,heel,toe,V(0,1,0),1);
+      leg.sole.scale.set(1,heel.distanceTo(toe),1);
     }
   }
 
@@ -413,3 +396,4 @@ export class RiderModel {
     if (this.label) { this.label.material.map.dispose(); this.label.material.dispose(); }
   }
 }
+
