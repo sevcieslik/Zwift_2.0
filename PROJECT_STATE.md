@@ -1,17 +1,15 @@
 # Current project state — 2026-12-20
 
-**R04k current gate: Welsh roadside detail, improved rider anatomy and owner-supplied UECT kit in unified SVIFT.** All six hosted JS regression suites PASS; real browser/Windows art, FPS, trainer, multiplayer, activity export and complete route acceptance NOT VERIFIED. Existing R04g scenes remain compatible.
+**R04l diagnostic candidate; owner rejected current overall visual quality, uneven asphalt and frame pacing. HOLD wider visual rollout.** Real target acceptance NOT VERIFIED. R04l improves model submissions, progressive preparation, diagnostics and roof variety, but deliberately does not claim road geometry repair. New priority is a road-surface/performance acceptance gate on one representative section, then wider pack. See [R05 plan](docs/project/R05_ROAD_AND_FRAME_GATE.md).
 
-- Repository: sevcieslik/Zwift_2.0; branch visual-engine-v2. Main unchanged.
-- Implementation: 3b7c39b93e878eed73cd9f532bd32dd0c518fd86
-- Checkpoint: docs/checkpoints/2026-12-20_R04k.md
-- The owner reached a missing segment at km 23.0 (24/123). This is incomplete offline generation, not repeated generation during gameplay. Finish the original R04g pack once; retain existing valid scene files and the exact generator config.
-- Renderer-only R04k: chipped slate stone courses and coping over existing wall proxies; leafy hedge overhangs, rushes, grass, shrubs, and shallow **visual** ditch strips with raised banks. Not surveyed roadside inventory or true excavation. Detail culls in 24m cells.
-- Continuous anatomical limb surfaces driven by IK, sculpted torso/head/shoes. Procedural, not a scanned/rigged character asset. UECT kit reference: white/red feather gradient/black jersey, black bibs with asymmetric branding, white/red socks, white shoes, red cap with black brim. New profiles default to UECT; existing choices preserved.
-- Active + one next scene; immediate spare preload and 5s retry. No fallback world. Start/jumps/load/upload can still pause; future segment with missing bake blocks until ready.
-- Entry: http://localhost:3000/ — original lobby, Snowdonia Rally. Four rider-relative cameras and shoulder look. Existing test controls, 3× FTP silent focus, physics, profile, activity and multiplayer paths preserved; real UAT not complete. Visual Lab remains QA only; other routes and explicit /?legacy=1 use compatibility renderer.
-- Original gameplay distance/physics 121658.9m; visual R04g distance 122200.402m. R04j lane smoothing and wheel contact retained.
-- Working agreement: docs/project/WORKING_AGREEMENT.md. Owner is final visual/UAT/release approver.
+- Branch visual-engine-v2, main unchanged. Implementation bacfd90f1fa771953ad5b03cec637ae3b9f9bc4a; checkpoint docs/checkpoints/2026-12-20_R04l.md.
+- R04g immutable world and existing gameplay distance preserved. No generation required for R04l changes; actual incomplete pack still needs one-time completion.
+- 105 -> 41 material/mesh submissions per UECT rider test model; same 18,330 triangles. Cached anatomical ring math; distant animation updates 30/15 Hz, nearest full rate; distant visual cull only. Gameplay and HUD unchanged.
+- Cooperative terrain tint, vegetation, roadside and roof preparation; immediate one-spare preload retained, optional shader warmup where supported. New performance panel in test mode with measured RAF FPS/P95 and CPU submit duration/draw counters, copy JSON; adaptive resolution default on (toggle).
+- Existing roof geometry had flat roofs for irregular footprints; now eligible smaller flat roof components get an approximate hipped roof within baked footprint, old slopes kept; facade tints/render/stone variation. 105 elevated across five local R04f synthetic-DTM scenes with actual mapped footprint proxies; not actual survey.
+- Read-only road audit: scripts/audit-road-surface.mjs; real R04g input needed. Current R04g asphalt still draped over 4m conditioned TIN, 2m cut/fill cap. User screenshots show waves; root causes and locations to quantify before replacement.
+- 7 JS suites PASS; real target browser/FPS/art/road and full session UAT NOT VERIFIED. No browser binary in test environment, no Python change. Owner final approver.
+- Entry http://localhost:3000/; test controls stay. R04j motion, R04k UECT kit, silent 3×FTP focus, 4 views preserved.
 
 ## Historical stage ledger (R04h and earlier)
 | Stage | Technical state | Owner acceptance |

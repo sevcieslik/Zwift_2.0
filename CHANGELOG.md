@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## R04l — bacfd90f1fa771953ad5b03cec637ae3b9f9bc4a
+- Rider batches preserve 18,330 triangles while nominal submissions fall 105 -> 41; distant visual animation/cull, adaptive render scale and frame diagnostics. Cooperative preparation, no world re-bake.
+- Approximate roof slopes/varied facade finishes from existing mapped footprint geometry, no new data. Seven JS suites PASS; target performance/visual unverified.
+- Owner rejects current road/visual quality. Read-only baked surface audit added, R05 road/performance gate established. No road geometry repair claimed.
+
 ## R04k — 3b7c39b93e878eed73cd9f532bd32dd0c518fd86
 - Renderer-only Welsh dry-stone geometry, leafy hedge finishing, tall grass, shrubs and visual drainage banks using existing map/proxy inputs; quality-distance culling.
 - Continuous IK anatomical surfaces and updated UECT team kit using existing logo assets; old profile choices preserved.

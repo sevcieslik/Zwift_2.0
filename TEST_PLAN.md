@@ -134,3 +134,9 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 ## R04k
 - T-51 PASS local: all six Node regression suites; new roadside-rider geometry/IK/kit fixture checks and geometric/semantic exclusions, LOD; existing compatibility and preload tests pass. Fixture counts in checkpoint. No Python code change; Python not rerun.
 - T-52 NOT VERIFIED: real browser R04k visual fidelity and kit matching, native GPU frame time and seam stalls in wooded/wall-rich corridor. Test all four cameras, cap and helmet, seated/standing, profile choice and wheel/road contact. Full pack 123/123 and long continuous ride remains to be demonstrated.
+
+## R04l
+- T-53 PASS: seven hosted JS regression scripts, including frame-budget adaptation/hysteresis and isolated spike, roof boundary/elevation preservation, facade group indices and exact rider triangles with 105 -> 41 nominal submissions. No Python changes. Hosted Chromium wrapper missing executable; no actual browser rendering.
+- T-54 PASS geometry only: five stored R04f synthetic-DTM manifests/GLBs, 698 connected roof components, 105 raised flat eligible components; finite output. Actual R04g map and art UAT NOT VERIFIED.
+- T-55 PASS audit execution: stored 5-segment synthetic pack, writes read-only road flags; outside asphalt retained, no real-road validation.
+- T-56 NOT VERIFIED: real laptop native solo/group frame pacing, segment transition/upload and automatic resolution, one 30–45s run each at same km/view/weather; capture panel JSON. Need real R04g audit and actual worst road km. UAT gate remains HOLD.

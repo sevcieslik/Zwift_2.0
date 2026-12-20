@@ -1,5 +1,21 @@
 # Next steps — 2026-12-20
 
+## R04l diagnostic candidate — no world re-bake
+
+Stop npm server with Ctrl+C:
+```powershell
+cd C:\Zwift_2.0
+git pull --ff-only
+npm start
+```
+Open http://localhost:3000/, Ctrl+F5, choose Snowdonia and test mode. Use time ×1, Medium, 30–45 seconds alone, then on the same section with bots. Test panel displays FPS, P95, scale, draw calls, triangle count, models and segment; click Copy performance measurement after each sample. Test at the same km/view/weather and optionally toggle automatic resolution to compare. No claim of target FPS yet.
+
+Run once in a second shell (read-only audit of generated scenes):
+```powershell
+node scripts/audit-road-surface.mjs
+```
+Collect road-surface-audit.json and the HUD km of visible severe road waves. Report uses visual distance, not HUD (mapping preserved). Use `--segment N` to isolate. Screening flags do not establish survey accuracy. The plan is to fix the road as an independent surface with graded longitudinal profile, transverse section, shoulders and blending, wheels sampling the same surface. First validate 1km before a new builder or full-route regeneration. See docs/project/R05_ROAD_AND_FRAME_GATE.md. No new decorative scope until the gate.
+
 ## R04k — existing world, richer roadside and rider
 
 In the server PowerShell, stop npm with Ctrl+C, then:

@@ -75,3 +75,8 @@
 - Owner screenshot shows segment 24/123 missing at km 23.0; incomplete generation. Finish remaining R04g scenes once with identical config; do not delete ready scenes. Startup, random seeks or slow GPU upload can still pause even with a complete pack.
 - New stone/hedge/grass/ditch dressing is procedural and not a surveyed roadside inventory. Ditches are visual banks/soil strips (not excavated DTM); actual geometry and spacing may differ. Extra geometry cost and real scene seams unmeasured.
 - Rider is improved procedural anatomy and existing IK, not a scanned or professionally skinned character model. Pixel-level match to kit concept and animation/contact require real UAT. Old profiles may need explicit UECT selection.
+
+## R04l
+- Owner reports ongoing poor fluidity with bots and severe asphalt waves, plus repetitive flat-looking houses. Prior R04j wheel pose correction does not fix road mesh. Existing R04g grade conditioner is nearest-line 4m TIN with a 2m cut/fill cap and local blend, possible residual bends/large crossfall and line-end mismatches. User screenshot confirms unacceptable visual result, exact real geometry needs audit. No pretend fix via texture or camera smoothing.
+- R04l batch count is nominal model submissions, not measured FPS. Cooperative scheduling mitigates some CPU stalls but GLB parse, upload, dispose and shader work may still hitch. Auto scale can sacrifice resolution, toggle for controlled comparison; true GPU/CPU bottleneck still unmeasured.
+- Roofs use deterministic footprint-driven visual approximation; irregular/massive buildings may remain flat, pitches and materials not surveyed. Actual browser appearance not verified.

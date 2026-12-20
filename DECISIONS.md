@@ -69,3 +69,8 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 - IMPLEMENTED: runtime roadside detail and continuous procedural character surfaces, using R04g unchanged; visual ditch proxy only, not excavation. No external asset dependency. Existing team logos used. Existing profile choices preserved, default new kit UECT.
 - IMPLEMENTED: prepare spare at start of active segment, retry every 5s; missing data remains explicit. Complete offline generation once for identical world configuration. No silent synthetic fallback.
 - HOLD: visual and FPS target UAT, actual roadside inventory/ditch geometry and real rider pose.
+
+## R04l — 2026-12-20
+- OWNER FEEDBACK: poor frame pacing, repeated/no visible pitched roofs, asphalt waves, dissatisfaction with overall progress. Current art/release not accepted.
+- IMPLEMENTED diagnostic: batch static rider meshes by material, precompute ring math, spatial distance tier, cooperative asset preparation, RAF frame pacing and adaptive resolution (toggle). Runtime roof variety; no rebuild of R04g.
+- PROPOSED priority: road and frame pacing first. Treat road as independent engineered visual surface, reconcile with terrain and wheels; quantify on real route and pass representative 1km UAT before scaling. No new decorative art until gate. See docs/project/R05_ROAD_AND_FRAME_GATE.md.
