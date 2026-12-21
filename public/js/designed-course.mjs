@@ -1,4 +1,5 @@
 import {noise} from '../visual-lab/art.mjs';
+import {ridgeRelief} from './designed-art.mjs';
 export const HALF_WIDTH=3.05;
 export const CROSS_FALL=.018;
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
@@ -86,10 +87,11 @@ export class DesignedCourse{
     // rock ridges. They are not a raster, and elevations are entirely fictional.
     const g=(cx,cz,sx,sz,h)=>h*gauss(x,z,cx,cz,sx,sz);
     let y=8+g(2550,-1930,1650,1250,635)+g(4750,-900,1350,1000,470)+g(5750,-3400,1200,680,455)
-      +g(1000,-800,800,670,260)+g(4600,-4900,2100,900,510)+g(6900,900,1150,1000,290)
-      +g(3500,2050,1700,650,235)+g(-950,-1500,1300,1200,490)+g(-1600,1200,800,1400,285);
+      +g(1170,-1120,890,730,345)+g(4600,-4900,2100,900,510)+g(6900,900,1150,1000,290)
+      +g(3500,2050,1700,650,235)+g(-950,-1500,1300,1200,520)+g(4450,-4500,720,790,170)+g(1800,2650,1300,800,190)+g(-1600,1200,800,1400,285);
     const m=noise(x/450,z/430,31),n=noise(x/140,z/160,77),fine=noise(x/48,z/55,91);
     y+=(m-.5)*(40+y*.12)+(n-.5)*(15+y*.055)+(fine-.5)*(5+y*.018);
+    y+=ridgeRelief(x,z,y);
     const e=Math.hypot((x-LAKE.x)/LAKE.rx,(z-LAKE.z)/LAKE.rz);
     if(e<1.25)y=mix(LAKE.y-7+8*clamp(e*e),y,smooth(.94,1.25,e));
     return y;

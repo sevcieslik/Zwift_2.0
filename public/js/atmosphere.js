@@ -37,6 +37,7 @@ export class Atmosphere {
     this.sunColor = new THREE.Color(0xfff0d8);
     this.state = { hour: 16, cloud: 0.2, rain: 0, vis: 16000, wet: 0, windSpeed: 3, windFrom: 4.0 };
     this.t = 0;
+    this.designedLook = false;
 
     scene.background = this.horizon;
     scene.fog = new THREE.Fog(this.horizon.clone(), 400, 16000);
@@ -56,6 +57,13 @@ export class Atmosphere {
     this._first = true;
   }
 
+  setDesignedLook(){
+    this.designedLook=true;
+    this.skyU.art.value=1;this.rainU.art.value=1;
+    // Less intrusive, shorter rain streaks; actual weather physics unchanged.
+    this.rainFx.geometry.setDrawRange(0, 3600*2);
+  }
+
   setShadowSize(n) {
     this.shadowsOff = !n;
     if (n && this.sun.shadow.mapSize.x !== n) {
@@ -68,13 +76,13 @@ export class Atmosphere {
     this.skyU = {
       top: { value: this.top }, horizon: { value: this.horizon }, sunDir: { value: this.sunDir },
       sunCol: { value: this.sunColor }, cloud: { value: 0.2 }, time: { value: 0 }, night: { value: 0 },
-      wind: { value: new THREE.Vector2(1, 0) },
+      wind: { value: new THREE.Vector2(1, 0) }, art:{value:0},
     };
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: this.skyU,
       vertexShader: `varying vec3 vDir;
         void main() { vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform vec3 top, horizon, sunDir, sunCol; uniform float cloud, time, night; uniform vec2 wind; varying vec3 vDir;
+      fragmentShader: `uniform vec3 top, horizon, sunDir, sunCol; uniform float cloud, time, night, art; uniform vec2 wind; varying vec3 vDir;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -92,10 +100,12 @@ export class Atmosphere {
           if (d.y > 0.01) {
             vec2 uv = d.xz / (d.y + 0.08) * 1.6 + wind * time * 0.004;
             float n = fbm(uv) * 0.75 + fbm(uv * 3.1 + 5.0) * 0.25;
-            float cov = smoothstep(1.0 - cloud * 0.95 - 0.12, 1.0 - cloud * 0.95 + 0.22, n);
+            float coverCloud=mix(cloud,.21+.79*cloud,art);
+            float cov = smoothstep(1.0 - coverCloud * 0.95 - 0.12, 1.0 - coverCloud * 0.95 + 0.22, n);
             float lit = 0.75 + 0.35 * pow(s, 4.0);
             vec3 cc = mix(vec3(0.95, 0.96, 0.98), vec3(0.55, 0.58, 0.62), cloud * 0.85) * lit;
-            cc = mix(cc, sunCol * 0.9 + horizon * 0.3, smoothstep(0.35, 0.0, sunDir.y) * 0.5) * (1.0 - night * 0.85);
+            cc *= mix(1.0,0.82+0.31*smoothstep(0.38,0.74,n),art);
+            cc = mix(cc, sunCol * 0.9 + horizon * 0.3, (1.0-smoothstep(0.0, 0.35, sunDir.y)) * 0.5) * (1.0 - night * 0.85);
             c = mix(c, cc, cov * smoothstep(0.01, 0.12, d.y) * 0.95);
           }
           gl_FragColor = vec4(c, 1.0);
@@ -118,10 +128,10 @@ export class Atmosphere {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
     g.setAttribute('tip', new THREE.BufferAttribute(end, 1));
-    this.rainU = { time: { value: 0 }, center: { value: new THREE.Vector3() }, amount: { value: 0 }, drift: { value: new THREE.Vector2() }, color: { value: new THREE.Color(0xaab4c0) } };
+    this.rainU = { time: { value: 0 }, center: { value: new THREE.Vector3() }, amount: { value: 0 }, art:{value:0}, drift: { value: new THREE.Vector2() }, color: { value: new THREE.Color(0xaab4c0) } };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.rainU, transparent: true, depthWrite: false, fog: false,
-      vertexShader: `uniform float time, amount; uniform vec3 center; uniform vec2 drift; attribute float seed, tip; varying float vA;
+      vertexShader: `uniform float time, amount, art; uniform vec3 center; uniform vec2 drift; attribute float seed, tip; varying float vA;
         void main() {
           const vec3 box = vec3(60.0, 30.0, 60.0);
           float fall = 9.0 + seed * 3.0;
@@ -132,8 +142,10 @@ export class Atmosphere {
           p.x = mod(p.x - center.x, box.x) + center.x - box.x * 0.5;
           p.z = mod(p.z - center.z, box.z) + center.z - box.z * 0.5;
           p.y += center.y - box.y * 0.4;
-          p.y += tip * 0.55; p.xz -= tip * drift * 0.05;
-          vA = step(seed, amount) * (0.25 + 0.3 * tip);
+          p.y += tip * mix(.55,.27,art); p.xz -= tip * drift * mix(.05,.027,art);
+          float range=length(p-center);
+          float soft=mix(1.0,smoothstep(1.4,3.8,range)*(1.0-smoothstep(21.0,33.0,range)),art);
+          vA = step(seed, amount) * mix(.25+.3*tip,.06+.14*tip,art)*soft;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: `uniform vec3 color; varying float vA; void main() { if (vA < 0.01) discard; gl_FragColor = vec4(color, vA); }`,
@@ -230,6 +242,13 @@ export class Atmosphere {
     this.hemi.intensity = 0.25 + 1.35 * day * (1 - cloud * 0.25);
     this.hemi.color.copy(mixC(C(0xd8e8ff), C(0xdfe3e8), cloud)).lerp(C(0xffc890), golden * 0.45 * (1 - cloud)).lerp(C(0x4a5a80), night);
     this.hemi.groundColor.copy(mixC(C(0x4f5a3a), C(0x5a4a38), golden)).multiplyScalar(0.4 + 0.6 * day);
+    if(this.designedLook){
+      // Art-directed diffuse sky fill makes foliage legible in shade and rain.
+      // Fade with the actual sun, so foliage does not glow at night.
+      this.hemi.intensity=.28+day*(1.60+.34*cloud);
+      this.hemi.groundColor.copy(mixC(C(0x939a82),C(0xa28d70),golden)).lerp(C(0x28313c),night);
+      this.sun.intensity=3.0*direct*(1+golden*.30);
+    }
 
     // fog: fog distance from visibility, colour = horizon
     const fog = this.scene.fog;
@@ -255,3 +274,4 @@ export class Atmosphere {
     return { day, night, cloud, rain, wet: S.wet, golden };
   }
 }
+

@@ -84,3 +84,9 @@ Append decisions; do not silently rewrite accepted choices. Status: AGREED (owne
 - One lightweight in-memory scene assembly on join; no offline world-pack build or map fetch for designed route. Visibility and LOD are independent of gameplay.
 - TCX without position, no invented GPS/GPX.
 - Technical candidate, not visual sign-off or guarantee of hardware FPS.
+
+
+## D02 art direction — 2026-12-21
+- Sponsor confirms visual attractiveness and playability supersede geographical accuracy. Cwm Derw is a deliberately art-directed fictional ride, not a Welsh survey or a copy of another game.
+- Retain D01 road/physics and observed smoothness; spend rendering cost on near-route character, color and light, not map fidelity or additional activities. Default sunny designed-route weather is separately stored; all weather controls remain.
+- Treat D01 screenshot (60 FPS, P95 16.8 ms, 100% scale, 280 rendered calls, 139k triangles) as one on-device observation; compare D02 at similar conditions. No target visual acceptance until sponsor actually rides it.

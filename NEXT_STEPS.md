@@ -1,4 +1,8 @@
-# Next steps — 2026-12-20
+# Next steps — 2026-12-21
+
+## D02 — quality review (Cwm Derw)
+
+From a PowerShell in D:\zwift on visual-engine-v2, stop the server (Ctrl+C), git pull --ff-only, npm start, Ctrl+F5. No dependencies or offline generation needed. Use test mode and Medium, speed ×1, at km 0.6 (cottages and valley), 3.6 (woodland), 8.72 (lookout ruin / pass), 13.0 (descent), 17.0 (lake valley) and 19.95 (comparison with D01). D02 defaults to clear weather in its separate preference store; manually switch to rain for direct A/B at 19.95, then return to clear. Capture performance at the same viewport, quality, resolution, camera and weather. Sponsor found D01 smooth but is not satisfied with looks. Keep D02 quality gate open until informed by actual screenshots and FPS. Do not add additional attractions or regenerate map routes.
 
 ## D01 — Cwm Derw test first
 

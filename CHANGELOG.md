@@ -1,5 +1,10 @@
 # Change log — Visual Engine V2
 
+## D02 — art-directed Cwm Derw
+- Sponsor accepts subjective D01 fluidity, rejects visuals; goal is enjoyable attractive fiction, not geographic fidelity. Preserve design chainage, asphalt, wheel samples, physics and test mode.
+- Original leaf, needle, shrub, flower and slate cutouts/textures; daylight-linked transmission approximation, scenic groves, irregular rocky relief, brighter meadow/soil colors, layered dry-stone tops, fuller grass at the same grass triangle count, satin wet road, toned-down rain, clearer default weather, separate designed-route weather preferences, animated water normal, batched detailed cottages and one decorative pass ruin.
+- Seven sampled scene budgets: 617.5k maximum active triangles (D01 617.6k); 372 maximum visible-scene meshes before camera cull (D01 395). Not actual GPU counts or FPS. Ten local JS suites PASS including art, world and server. D01 CI success; D02 target visual and FPS unverified.
+
 ## D01 — Cwm Derw technical candidate
 - Original 20 km closed route, authored profile (327 m ascent), 5.7 km KOM and 350 m sprint. No DTM/OSM/GPX or offline world pack for this route.
 - Smooth independent 6.1 m road with actual triangle wheel contact, crowned cross-fall, shoulders and ditch, mixed woods, meadows, moor, lake, dry-stone walls, varied pitched-roof buildings, distance culling. Existing gameplay, UECT kit, cameras and test tools reused.

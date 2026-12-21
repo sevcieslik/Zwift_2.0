@@ -174,6 +174,9 @@ export class PackWorld {
     p[1]=pose.y;
     return {d,p:new THREE.Vector3(...p),dx,dz,grade:pose.grade};
   }
+  updateWorldMaterials(env){
+    for(const m of this.active.roadMaterials){m.roughness=1-env.wet*.55;m.color.setScalar(1-env.wet*.18);}
+  }
   render(dt,riders,opts={}){
     if(!this.active)return;
     const started=performance.now(),seen=new Set();let me=null;
@@ -212,7 +215,7 @@ export class PackWorld {
     this.rig.update(dt,me.p,dir,this.active.heightAt,opts.warp||0,{speed:opts.speed||0,turn:dt>0?turn/dt:0,rough:0,roadBuzz:false});
     const f=localSample(this.active.manifest,this.isDesigned?(me.d+35)%this.track.total:me.d+35);
     this.env=this.atmo.update(dt,this.camera.position,me.p);
-    for(const m of this.active.roadMaterials){m.roughness=1-this.env.wet*.55;m.color.setScalar(1-this.env.wet*.18);}
+    this.updateWorldMaterials(this.env);
     const far=Math.min(this.scene.fog.far,this.active.manifest.qa.viewshed_extent_m*.67);
     this.scene.fog.far=far;this.scene.fog.near=Math.min(this.scene.fog.near,far*.2);
     const step=PROFILES[this.level].shadowStep,key=[Math.round(me.p.x/step),Math.round(me.p.y/step),Math.round(me.p.z/step),

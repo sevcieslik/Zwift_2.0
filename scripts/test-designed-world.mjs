@@ -52,7 +52,13 @@ for(let k=0;k<80;k++){const g=scene.root.children[k].children[0].geometry,p=g.at
  for(let i=0;i<51;i++)for(let j=0;j<3;j++){const e=c.node(k*50+i,(j-1)*HALF_WIDTH),a=i*3+j;
  assert.ok(Math.hypot(e[0]-p.getX(a),e[1]-p.getY(a),e[2]-p.getZ(a))<.001);assert.ok(n.getY(a)>.98);}
 }
-assert.equal(scene.stats.roadChunks,80);assert.equal(scene.stats.houses,12);
+assert.equal(scene.stats.roadChunks,80);assert.equal(scene.stats.houses,12);assert.equal(scene.stats.landmarks,1);assert.ok(scene.stats.scenicGroveTrees>500);
+assert.ok(scene.stats.flowerClumps>1000);
+// No more than 10% active triangle growth over D01 worst sampled station; draw budget remains bounded.
+assert.ok(tests.every(x=>x.active<680000));
+const dummy={active:{roadMaterials:[scene.roadMat],foliageMaterials:scene.foliageMaterials,waterMaterial:scene.waterMaterial},atmo:{t:10}};
+DesignedWorld.prototype.updateWorldMaterials.call(dummy,{wet:1,day:1,cloud:1});assert.ok(scene.roadMat.roughness>=.7);assert.ok(scene.foliageMaterials.every(m=>m.emissiveIntensity>0));
+DesignedWorld.prototype.updateWorldMaterials.call(dummy,{wet:0,day:0,cloud:0});assert.ok(scene.foliageMaterials.every(m=>m.emissiveIntensity===0));
 assert.ok(tests.every(x=>x.trees<500000&&x.grass<22000),'nearby asset budgets');
 assert.ok(tests.every(x=>x.draws<550),'bounded visible-scene objects before frustum culling');
 console.log(JSON.stringify({status:'PASS',km:route.total/1000,ascent:route.ascent,minimumRadius:minRadius,maxWheelError,minStep,maxStep,maxHalfMetreVerticalChange:maxDelta,grade:[Math.min(...route.grade),Math.max(...route.grade)],segments:kom,setupMs:Math.round(performance.now()-started),...scene.stats,totalMeshes,triangles,tests},null,2));

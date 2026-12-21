@@ -1,5 +1,8 @@
-# Current project state — 2026-12-20
+# Current project state — 2026-12-21
 
+**D02 Cwm Derw — scenic art candidate, visual and hardware re-test HOLD.** Sponsor reports D01 smooth but aesthetically unsatisfactory; exact geographic recreation is not a goal. D01 screenshot at km 20.07: 60 FPS, P95 16.8 ms, 100% resolution, 280 calls, 139k tris, one visible cyclist, rain. This is one observation, not a full-loop FPS benchmark. D02 keeps the approved technical baseline and targets an enjoyable, attractive fictional world: brighter legible foliage, mixed landscape, rocky relief, improved wet weather, dense roadside groups, pitched-roof cottages and a pass landmark. See [D02 checkpoint](docs/checkpoints/2026-12-21_D02.md).
+
+## Previous state (D01)
 **D01 Cwm Derw — technically verified candidate, target visual and FPS acceptance HOLD.** An original, fictional 20 km closed circuit runs in the existing game without DTM, OSM, GPX or a route pack. Main unchanged. See [D01 checkpoint](docs/checkpoints/2026-12-20_D01.md). Snowdonia preserved as an alternative route; existing R05 road repair remains on hold. Do not add a velodrome or expand the world before D01 acceptance.
 
 ## Previous state (R04l)

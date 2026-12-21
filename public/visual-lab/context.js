@@ -109,6 +109,9 @@ export async function makeWoodland(context,foliage,impostor,needle,coniferImpost
   const distant=new THREE.MeshStandardMaterial({map:impostor,alphaTest:.46,side:THREE.DoubleSide,vertexColors:true,roughness:.96});
   const needleMat=new THREE.MeshStandardMaterial({map:needle,alphaTest:.34,side:THREE.DoubleSide,vertexColors:true,roughness:.93});
   const coniferDistant=new THREE.MeshStandardMaterial({map:coniferImpostor,alphaTest:.46,side:THREE.DoubleSide,vertexColors:true,roughness:.96});
+  const artMaterials=profile.designedFoliage?[leaf,distant,needleMat,coniferDistant]:[];
+  // Approximate diffuse leaf transmission, driven by daylight in DesignedWorld.
+  for(const m of artMaterials){m.emissive.set(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=.12;}
   const bins=new Map(),protos=new Map(),counts={near:0,mid:0,far:0},trianglesByTier={near:0,mid:0,far:0},cells=[];
   const slice=slicer(profile.cooperative);
   for(const r of context.trees){
@@ -150,7 +153,7 @@ export async function makeWoodland(context,foliage,impostor,needle,coniferImpost
     }
     return active;
   }
-  return {group,counts,trianglesByTier,update,triangles:Object.values(trianglesByTier).reduce((a,b)=>a+b,0)};
+  return {group,counts,trianglesByTier,update,artMaterials,triangles:Object.values(trianglesByTier).reduce((a,b)=>a+b,0)};
 }
 
 function grassGeometry(variant,blades){

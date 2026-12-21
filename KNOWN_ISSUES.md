@@ -87,3 +87,8 @@
 - D01 art is authored procedural proxy content; actual naturalistic fidelity, sky, water, material transitions and human/avatar quality have not been visually verified. Rider retained from R04l.
 - No hardware GPU/FPS or WebGL screenshot in this environment. CPU geometry/culling estimates are not GPU measurements. Browser initial build/shader upload and complete loop/quality switch/trainer UAT pending.
 - Snowdonia road waves and segment availability remain unresolved in R04g/R04l; D01 bypasses that data path, does not fix it.
+
+
+## D02 holds (2026-12-21)
+- D01 sponsor reported smooth gameplay but poor art quality. D02 procedural original art candidate; textures locally inspected as a contact sheet, actual shaded WebGL result not available here (Chromium wrapper exists but browser binary missing). Need repeat target screenshot and frame measurements.
+- Trees remain card/instanced proxies and rider retains R04l; art fidelity and complete-loop UAT NOT VERIFIED. No image or performance claim beyond tests and D01 observation.

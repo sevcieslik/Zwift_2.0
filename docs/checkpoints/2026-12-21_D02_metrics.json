@@ -1,0 +1,98 @@
+{
+  "status": "PASS",
+  "km": 20,
+  "ascent": 327,
+  "minimumRadius": 144.07147511644044,
+  "maxWheelError": 3.979039320256561e-13,
+  "minStep": 4.999744554128376,
+  "maxStep": 4.999999999997808,
+  "maxHalfMetreVerticalChange": 0.039374539563425515,
+  "grade": [
+    -0.07873062296617507,
+    0.07499917478242804
+  ],
+  "segments": [
+    {
+      "id": "kom1",
+      "type": "kom",
+      "name": "Bwlch Derw",
+      "start": 3600,
+      "end": 9300,
+      "len": 5700,
+      "gain": 276,
+      "avg": 4.8
+    },
+    {
+      "id": "spr1",
+      "type": "sprint",
+      "name": "Cwm Derw Sprint",
+      "start": 19150,
+      "end": 19500,
+      "len": 350,
+      "gain": 0,
+      "avg": 0
+    }
+  ],
+  "setupMs": 2352,
+  "trees": 10410,
+  "scenicGroveTrees": 928,
+  "houses": 12,
+  "landmarks": 1,
+  "hedgeShrubs": 5298,
+  "flowerClumps": 1505,
+  "roadChunks": 80,
+  "terrainChunks": 165,
+  "totalMeshes": 3674,
+  "triangles": 6293286,
+  "tests": [
+    {
+      "d": 0,
+      "active": 253856,
+      "draws": 329,
+      "grass": 17010,
+      "trees": 13744
+    },
+    {
+      "d": 3600,
+      "active": 617538,
+      "draws": 372,
+      "grass": 16740,
+      "trees": 327560
+    },
+    {
+      "d": 6900,
+      "active": 226300,
+      "draws": 160,
+      "grass": 17010,
+      "trees": 368
+    },
+    {
+      "d": 9300,
+      "active": 204314,
+      "draws": 152,
+      "grass": 17010,
+      "trees": 184
+    },
+    {
+      "d": 13000,
+      "active": 539901,
+      "draws": 246,
+      "grass": 17010,
+      "trees": 296508
+    },
+    {
+      "d": 17000,
+      "active": 305513,
+      "draws": 344,
+      "grass": 17010,
+      "trees": 17740
+    },
+    {
+      "d": 19999,
+      "active": 253856,
+      "draws": 329,
+      "grass": 17010,
+      "trees": 13744
+    }
+  ]
+}

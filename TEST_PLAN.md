@@ -151,3 +151,13 @@ Total 25 cases, 23 executed PASS, 2 SKIPPED (full repository GPX fixtures). Node
 | Previous seven JS regression suites | local Node 24 | PASS |
 | Target browser visual, loading/shader upload, FPS/P95, repeat lap and quality switches | user device; no browser here | NOT VERIFIED |
 | Physical FTMS trainer, real ride recording/export and full end-to-end UAT | target device | NOT VERIFIED |
+
+
+## D02 gate (2026-12-21)
+| Test | Evidence | Status |
+|---|---|---|
+| D01 target screenshot | One point at km 20.07 with 60 FPS/P95 16.8 ms, 100% scale; owner reports smoothness | PARTIAL, visual FAIL |
+| D02 deterministic art, non-black filtered cutouts, relief, lighting/rain and original weather mechanics | scripts/test-designed-art.mjs | PASS |
+| D02 exact road/wheel invariant and 7 scene budgets, textured material wet/night control | scripts/test-designed-world.mjs; metrics JSON | PASS |
+| Existing seven JS suites + server | local Node 24, no Python change | PASS |
+| Actual D02 WebGL appearance, capped and uncapped GPU/performance at comparable stations | target browser | NOT VERIFIED |

@@ -72,7 +72,7 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   $('roomCode').textContent = room.code;
   $('sDistTotal').textContent = '/ ' + (route.total / 1000).toFixed(1) + ' km';
   if(world.isDesigned){
-    $('worldEngine').textContent='SVIFT D01 · Cwm Derw';
+    $('worldEngine').textContent='SVIFT '+world.version+' · Cwm Derw';
     $('attrib').textContent='Cwm Derw · fikcyjny krajobraz zaprojektowany dla SVIFT';
   }else if(world.isPack) {
     $('worldEngine').textContent='SVIFT R04l · świat '+world.version+' / R04g';
@@ -116,14 +116,15 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   soundUi();
 
   // ---------- Time of day, weather, wind ----------
-  const wStore = (() => { try { return JSON.parse(localStorage.getItem('gpxride.weather') || '{}'); } catch { return {}; } })();
+  const weatherKey=world.isDesigned?'svift.designed.weather':'gpxride.weather';
+  const wStore = (() => { try { return JSON.parse(localStorage.getItem(weatherKey) || '{}'); } catch { return {}; } })();
   Object.assign(world.atmo.settings, wStore);
   const fill = (id, list, key) => {
     $(id).innerHTML = list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
     $(id).value = world.atmo.settings[key];
     $(id).onchange = () => {
       world.atmo.settings[key] = $(id).value;
-      try { localStorage.setItem('gpxride.weather', JSON.stringify(world.atmo.settings)); } catch {}
+      try { localStorage.setItem(weatherKey, JSON.stringify(world.atmo.settings)); } catch {}
     };
   };
   fill('wTime', TIMES, 'time'); fill('wWeather', WEATHERS, 'weather'); fill('wWind', WINDS, 'wind');
@@ -804,8 +805,8 @@ export async function startRide({ code, routeId, profile, start, onError }) {
   }
 
   addChat({ system: true, text: `Jesteś w przejeździe „${room.code}”. Trasa: ${route.name}. Kliknij ↪ przy kolarzu, aby do niego dołączyć.` });
-  if(world.isDesigned)addChat({system:true,text:'SVIFT D01: autorski świat Cwm Derw. Pętla 20 km, bez danych mapowych.'});
+  if(world.isDesigned)addChat({system:true,text:'SVIFT '+world.version+': autorski świat Cwm Derw. Pętla 20 km, bez danych mapowych.'});
   else if(world.isPack)addChat({system:true,text:'SVIFT R04k: nowy świat Snowdonii (R04g), odległość, fizyka i zapis pozostają zgodne z trasą pokoju.'});
-  addChat({ system: true, text: route.snap ? `Trasa dopasowana do dróg OSM: ${route.snap.coverage}% punktów, średnio ${route.snap.meanOffset} m korekty.` : 'Trasa NIE jest dopasowana do dróg OSM (sprawdź okno serwera).' });
+  if(!route.synthetic)addChat({ system: true, text: route.snap ? `Trasa dopasowana do dróg OSM: ${route.snap.coverage}% punktów, średnio ${route.snap.meanOffset} m korekty.` : 'Trasa NIE jest dopasowana do dróg OSM (sprawdź okno serwera).' });
 }
 
